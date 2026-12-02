@@ -6,16 +6,19 @@
 
 | 메서드·경로 | 요청 / 응답 |
 |---|---|
-| `GET /sharings/{id}/discussion?communityId=…&before=…` | `comments`, `hasMore`, `commentCount`, `reactions`. 최근 50개를 ID 오름차순으로 반환. `before`는 이전 댓글 조회용 첫 댓글 ID |
-| `POST /sharings/{id}/comments?communityId=…` | `{body, requestId}`. 1~1,000자, UUID 필수. 201 댓글 객체. 같은 글·방·작성자·요청 ID 재시도는 기존 댓글을 반환 |
-| `PATCH /sharings/{id}/comments/{commentId}?communityId=…` | `{body}` 1~1,000자. 현재 active인 본인만 수정. 댓글 객체 반환. 실제 본문 변경 시 `edited=true`, 수정 알림 없음 |
-| `DELETE /sharings/{id}/comments/{commentId}?communityId=…` | 본인만 삭제, 204. 다른 사람 댓글 403, 이미 없으면 204 |
+| `GET /sharings/{id}/discussion?communityId=…&before=…` | `comments`, `hasMore`, `commentCount`, `reactions`. 최근 원 댓글 50개와 그 답글 전부를 묶음 순(원 댓글 ID 오름차순, 각 원 댓글 뒤에 답글 ID 오름차순)으로 반환. `before`는 이전 댓글 조회용 첫 원 댓글 ID(`comments[0].id`) |
+| `POST /sharings/{id}/comments?communityId=…` | `{body, requestId, replyToCommentId?}`. 1~1,000자, UUID 필수. 201 댓글 객체. 같은 글·방·작성자·요청 ID 재시도는 기존 댓글을 반환. `replyToCommentId`가 있으면 답글이며, 같은 글·방의 삭제되지 않은 댓글이 아니면 404 |
+| `PATCH /sharings/{id}/comments/{commentId}?communityId=…` | `{body}` 1~1,000자. 현재 active인 본인만 수정. 댓글 객체 반환. 실제 본문 변경 시 `edited=true`, 수정 알림 없음. 답글 대상은 바뀌지 않는다. 삭제되어 자리만 남은 댓글은 404 |
+| `DELETE /sharings/{id}/comments/{commentId}?communityId=…` | 본인만 삭제, 204. 다른 사람 댓글 403, 이미 없으면 204. 답글이 달린 원 댓글은 행을 남기고 `deleted=true`로 바꾼다 |
 | `PUT /sharings/{id}/reaction?communityId=…` | `{key: heart}`. 하트를 선택하고 반응 배열 반환. 같은 요청 재시도는 멱등 |
 | `DELETE /sharings/{id}/reaction?communityId=…` | 내 반응 취소 후 반응 배열 반환 |
 
-댓글 객체: `id`, `author {userId,name,profileImageUrl}`, `body`, `createdAt`(KST), `mine`, `edited`. 반응 객체: `key`, `count`, `mine`.
+댓글 객체: `id`, `parentId`, `author {userId,name,profileImageUrl}`, `replyToName`, `body`, `createdAt`(KST), `mine`, `edited`, `deleted`. 반응 객체: `key`, `count`, `mine`.
+
+**답글 (2026-12-02).** 답글은 2단계까지만이다. `parentId`는 묶음의 원 댓글 ID(일반 댓글은 null)이고, 답글에 답하면 같은 원 댓글 아래에 붙는다. `replyToName`은 답한 댓글 작성자의 현재 이름으로 본문에 포함되지 않는다(대상이 탈퇴하면 null). 답글이 달린 원 댓글을 삭제하면 `deleted=true`, `author=null`, `mine=false`, `body="삭제된 댓글입니다"`인 자리만 남고, 남은 답글이 모두 삭제되면 그 행도 지운다. `commentCount`는 답글을 포함하고 삭제된 자리는 제외한다.
 나눔 목록·상세에 `commentCount`, `reactionCount`, `canInteract`, `hearted`(내 하트 여부)를 추가했다. 상세는 선택적인 `communityId`로 방을 지정하며, 지정 시 해당 방 active 권한을 검사한다. 옛 링크는 기존 방 선택 규칙을 유지한다. 탈퇴한 글 작성자는 방을 지정하지 않은 기존 상세에서 본문은 볼 수 있지만 대화 집계는 0, `canInteract=false`다.
 댓글 알림 `sharing_comment`는 본인을 제외한 현재 방 멤버인 글 작성자에게만 생성한다. 링크는 `/sharings/{id}?communityId=…#comments`. 반응 알림은 없다.
+답글은 같은 `sharing_comment` 종류로 답한 댓글의 작성자(본인 제외, 현재 방 멤버)에게 “○○님이 내 댓글에 답글을 남겼어요”를 보낸다. 그 사람이 글 작성자이면 이 알림 하나만 보내고, 아니면 글 작성자에게 기존 댓글 알림도 보낸다.
 
 ## 업데이트 소식 (2026-11-26)
 

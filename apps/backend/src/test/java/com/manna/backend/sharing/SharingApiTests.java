@@ -416,4 +416,85 @@ class SharingApiTests {
         mvc.perform(patch(path).param("communityId", "" + room.getId()).with(as("b")).with(csrf())
             .contentType(MediaType.APPLICATION_JSON).content("{\"body\":\"탈퇴 후\"}")).andExpect(status().isNotFound());
     }
+
+    private int reply(String sub, int id, int room, String body, int to) throws Exception {
+        return JsonPath.read(mvc.perform(post("/api/v1/sharings/" + id + "/comments").param("communityId", "" + room)
+            .with(as(sub)).with(csrf()).contentType(MediaType.APPLICATION_JSON)
+            .content("{\"body\":\"" + body + "\",\"requestId\":\"" + java.util.UUID.randomUUID() + "\",\"replyToCommentId\":" + to + "}"))
+            .andExpect(status().isCreated()).andReturn().getResponse().getContentAsString(), "$.id");
+    }
+    private int notified(User u) {
+        return jdbc.queryForObject("SELECT count(*) FROM notifications WHERE type = 'sharing_comment' AND user_id = ?", Integer.class, u.getId());
+    }
+    private void remove(String sub, int id, int room, int comment) throws Exception {
+        mvc.perform(delete("/api/v1/sharings/" + id + "/comments/" + comment).param("communityId", "" + room).with(as(sub)).with(csrf()))
+            .andExpect(status().isNoContent());
+    }
+
+    @Test
+    void 답글은_한_묶음에_붙고_대상에게_알리며_원댓글_삭제시_자리만_남긴다() throws Exception {
+        User a = user("a"), b = user("b"), c = user("c");
+        Community room = room("A방", a, b, c);
+        int rid = room.getId();
+        int id = shareTo("a", "나눔", room), other = shareTo("a", "다른 글", room);
+        int root = JsonPath.read(comment("b", id, rid, "원댓글", java.util.UUID.randomUUID().toString())
+            .andReturn().getResponse().getContentAsString(), "$.id");
+        int later = JsonPath.read(comment("c", id, rid, "나중 댓글", java.util.UUID.randomUUID().toString())
+            .andReturn().getResponse().getContentAsString(), "$.id");
+        assertEquals(2, notified(a));
+
+        // c가 b에게 답글: b에게 답글 알림, 글 주인 a에게는 기존 댓글 알림.
+        int first = reply("c", id, rid, "답글1", root);
+        assertEquals(1, notified(b));
+        assertEquals(3, notified(a));
+        // a(글 주인)가 답글에 답글: 같은 묶음에 붙고 @는 c. 본인에게는 알리지 않는다.
+        int second = reply("a", id, rid, "답글2", first);
+        assertEquals(1, notified(c));
+        assertEquals(3, notified(a));
+        // b가 글 주인 a의 답글에 답글: a에게 한 번만 간다.
+        reply("b", id, rid, "답글3", second);
+        assertEquals(4, notified(a));
+
+        // 묶음 순서: 원댓글, 답글 셋, 그다음 나중 댓글. 개수는 답글 포함.
+        discussion("a", id, rid).andExpect(jsonPath("$.commentCount").value(5))
+            .andExpect(jsonPath("$.comments[0].id").value(root))
+            .andExpect(jsonPath("$.comments[1].parentId").value(root))
+            .andExpect(jsonPath("$.comments[1].replyToName").value("b"))
+            .andExpect(jsonPath("$.comments[2].parentId").value(root))
+            .andExpect(jsonPath("$.comments[2].replyToName").value("c"))
+            .andExpect(jsonPath("$.comments[4].id").value(later));
+
+        // 다른 글의 댓글이나 없는 댓글에는 답할 수 없다.
+        mvc.perform(post("/api/v1/sharings/" + other + "/comments").param("communityId", "" + rid)
+            .with(as("c")).with(csrf()).contentType(MediaType.APPLICATION_JSON)
+            .content("{\"body\":\"안됨\",\"requestId\":\"" + java.util.UUID.randomUUID() + "\",\"replyToCommentId\":" + root + "}"))
+            .andExpect(status().isNotFound());
+
+        // 답글이 달린 원 댓글 삭제: 자리만 남고 개수에서 빠지며, 답할 수도 고칠 수도 없다.
+        remove("b", id, rid, root);
+        discussion("a", id, rid).andExpect(jsonPath("$.commentCount").value(4))
+            .andExpect(jsonPath("$.comments[0].deleted").value(true))
+            .andExpect(jsonPath("$.comments[0].body").value("삭제된 댓글입니다"))
+            .andExpect(jsonPath("$.comments[0].author").doesNotExist())
+            .andExpect(jsonPath("$.comments[0].mine").value(false))
+            .andExpect(jsonPath("$.comments[1].body").value("답글1"));
+        mvc.perform(get("/api/v1/sharings/" + id).param("communityId", "" + rid).with(as("a")))
+            .andExpect(jsonPath("$.commentCount").value(4));
+        mvc.perform(post("/api/v1/sharings/" + id + "/comments").param("communityId", "" + rid)
+            .with(as("c")).with(csrf()).contentType(MediaType.APPLICATION_JSON)
+            .content("{\"body\":\"안됨\",\"requestId\":\"" + java.util.UUID.randomUUID() + "\",\"replyToCommentId\":" + root + "}"))
+            .andExpect(status().isNotFound());
+        mvc.perform(patch("/api/v1/sharings/" + id + "/comments/" + root).param("communityId", "" + rid).with(as("b")).with(csrf())
+            .contentType(MediaType.APPLICATION_JSON).content("{\"body\":\"되살리기\"}")).andExpect(status().isNotFound());
+
+        // 남은 답글이 모두 지워지면 자리도 사라진다.
+        remove("c", id, rid, first);
+        remove("a", id, rid, second);
+        assertEquals(1, jdbc.queryForObject("SELECT count(*) FROM sharing_comments WHERE id = ?", Integer.class, root));
+        int third = jdbc.queryForObject("SELECT id FROM sharing_comments WHERE parent_id = ?", Integer.class, root);
+        remove("b", id, rid, third);
+        assertEquals(0, jdbc.queryForObject("SELECT count(*) FROM sharing_comments WHERE id = ?", Integer.class, root));
+        discussion("a", id, rid).andExpect(jsonPath("$.commentCount").value(1))
+            .andExpect(jsonPath("$.comments.length()").value(1));
+    }
 }

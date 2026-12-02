@@ -38,7 +38,14 @@ export type Sharing = {
 export type SharingComment = {
   edited: boolean;
   id: number;
-  author: Sharing["author"];
+  /** 답글이면 묶음의 원 댓글 ID. 목록은 원 댓글 뒤에 그 답글이 이어지는 순서로 온다. */
+  parentId: number | null;
+  /** 삭제되어 자리만 남은 댓글은 null이다. */
+  author: Sharing["author"] | null;
+  /** 답글의 @ 대상 이름. 본문에 들어 있지 않다. */
+  replyToName: string | null;
+  /** 답글이 남아 자리만 남긴 원 댓글. body는 안내 문구다. */
+  deleted: boolean;
   body: string;
   createdAt: string;
   mine: boolean;

@@ -6,6 +6,7 @@
 - `sharing_reactions`: `(sharing_id, community_id, user_id)` 기본 키와 `reaction_key`(heart), 생성 시각.
 - 두 테이블은 `sharing_communities(sharing_id, community_id)`를 복합 외래 키로 참조한다. 글·방 연결 삭제 시 해당 대화가 함께 삭제되고 사용자 삭제 시 본인 댓글·반응도 삭제된다. 기존 나눔 데이터는 변경하지 않는다.
 - 운영 적용 SQL: `apps/migrations/2026-11-27_sharing_discussions.sql`. 아래 예전 글 통합 모델은 현재 실행 기준이 아니다.
+- **답글 (2026-12-02 추가)**: `sharing_comments.parent_id`(묶음의 원 댓글, 자기 참조 FK·ON DELETE CASCADE, 일반 댓글은 NULL — 2단계까지만이라 답글의 `parent_id`는 항상 원 댓글이다), `reply_to_user_id`(`@` 대상, `users` FK·ON DELETE SET NULL), `deleted_at`(답글이 남아 자리만 남긴 원 댓글. 본문은 안내 문구로 덮어쓴다). 운영 적용 SQL: `apps/migrations/2026-12-02_sharing_comment_replies.sql`. 사용자 삭제 시 그 사람의 원 댓글과 함께 아래 답글도 지워진다 — 회원 탈퇴 구현 때 재검토.
 
 ## 업데이트 소식 (2026-11-26 추가)
 

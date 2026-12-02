@@ -295,10 +295,14 @@ CREATE TABLE IF NOT EXISTS sharing_comments (
     request_id UUID NOT NULL,
     updated_at TIMESTAMPTZ,
     created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+    parent_id INT REFERENCES sharing_comments(id) ON DELETE CASCADE,   -- 묶음의 원 댓글. 2단계까지만
+    reply_to_user_id INT REFERENCES users(id) ON DELETE SET NULL,      -- @ 대상
+    deleted_at TIMESTAMPTZ,                                            -- 답글이 남아 자리만 남긴 원 댓글
     FOREIGN KEY (sharing_id, community_id) REFERENCES sharing_communities(sharing_id, community_id) ON DELETE CASCADE,
     UNIQUE (sharing_id, community_id, author_id, request_id)
 );
 CREATE INDEX IF NOT EXISTS idx_sharing_comments_thread ON sharing_comments(sharing_id, community_id, id);
+CREATE INDEX IF NOT EXISTS idx_sharing_comments_parent ON sharing_comments(parent_id) WHERE parent_id IS NOT NULL;
 CREATE TABLE IF NOT EXISTS sharing_reactions (
     sharing_id INT NOT NULL,
     community_id INT NOT NULL,

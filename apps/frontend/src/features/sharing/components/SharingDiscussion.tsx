@@ -1,7 +1,7 @@
 "use client";
 
 import Image from "next/image";
-import { Heart, MessageCircle, Pencil, Trash2, Check, X } from "lucide-react";
+import { Heart, MessageCircle, Pencil, Trash2, Check, X, Reply, Send } from "lucide-react";
 import { useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Button } from "@/components/ui/button";
@@ -18,6 +18,9 @@ export function SharingDiscussion({ id, communityId, initial }: { id: number; co
   const [editBody, setEditBody] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  // 답글 대상. @이름은 본문 글자가 아니라 이 상태로 따로 들고 보낸다.
+  const [replyTo, setReplyTo] = useState<SharingComment | null>(null);
+  const input = useRef<HTMLTextAreaElement>(null);
   const locked = useRef(false);
   const requestId = useRef<string | null>(null);
   const base = `/api/v1/sharings/${id}`;
@@ -62,13 +65,20 @@ export function SharingDiscussion({ id, communityId, initial }: { id: number; co
       requestId.current ??= crypto.randomUUID();
       const res = await checked(`${base}/comments${query}`, {
         method: "POST", headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ body: body.trim(), requestId: requestId.current }),
+        body: JSON.stringify({ body: body.trim(), requestId: requestId.current, replyToCommentId: replyTo?.id }),
       });
       const comment: SharingComment = await res.json();
-      setData((old) => old.comments.some((item) => item.id === comment.id) ? old : {
-        ...old, comments: [...old.comments, comment], commentCount: old.commentCount + 1,
+      setData((old) => {
+        if (old.comments.some((item) => item.id === comment.id)) return old;
+        // 답글은 자기 묶음의 맨 끝에, 일반 댓글은 목록 맨 끝에 붙인다.
+        const end = comment.parentId === null ? -1
+          : old.comments.findLastIndex((item) => item.id === comment.parentId || item.parentId === comment.parentId);
+        const comments = end < 0 ? [...old.comments, comment]
+          : [...old.comments.slice(0, end + 1), comment, ...old.comments.slice(end + 1)];
+        return { ...old, comments, commentCount: old.commentCount + 1 };
       });
       setBody("");
+      setReplyTo(null);
       requestId.current = null;
       router.refresh();
     });
@@ -90,9 +100,32 @@ export function SharingDiscussion({ id, communityId, initial }: { id: number; co
     if (!window.confirm("이 댓글을 삭제할까요?")) return;
     void perform(async () => {
       await checked(`${base}/comments/${comment.id}${query}`, { method: "DELETE" });
-      setData((old) => ({ ...old, comments: old.comments.filter((item) => item.id !== comment.id), commentCount: Math.max(0, old.commentCount - 1) }));
+      setData((old) => {
+        const commentCount = Math.max(0, old.commentCount - 1);
+        // 답글이 달린 원 댓글은 자리만 남는다(서버와 같은 규칙).
+        if (old.comments.some((item) => item.parentId === comment.id)) {
+          return { ...old, commentCount, comments: old.comments.map((item) => item.id === comment.id
+            ? { ...item, deleted: true, mine: false, edited: false, author: null, body: "삭제된 댓글입니다" } : item) };
+        }
+        let comments = old.comments.filter((item) => item.id !== comment.id);
+        // 마지막 답글이 지워지면 자리만 남아 있던 원 댓글도 사라진다.
+        if (comment.parentId !== null && !comments.some((item) => item.parentId === comment.parentId)) {
+          comments = comments.filter((item) => !(item.id === comment.parentId && item.deleted));
+        }
+        return { ...old, commentCount, comments };
+      });
       router.refresh();
     });
+  }
+  function startReply(comment: SharingComment) {
+    setReplyTo(comment);
+    requestId.current = null;
+    input.current?.focus();
+  }
+  function cancelReply() {
+    setReplyTo(null);
+    requestId.current = null;
+    input.current?.focus();
   }
   function older() {
     void perform(async () => {
@@ -121,7 +154,9 @@ export function SharingDiscussion({ id, communityId, initial }: { id: number; co
       {data.comments.length === 0 && <p className="py-4 text-sm text-foreground/60">첫 댓글로 마음을 나눠 주세요.</p>}
       <ol className="space-y-5">
         {data.comments.map((comment) => (
-          <li key={comment.id}>
+          // 답글은 한 칸만 들여쓴다. 답글의 답글도 같은 깊이다.
+          <li key={comment.id} className={comment.parentId === null ? "" : "ml-11"}>
+            {comment.author === null ? <p className="p-2 text-sm text-foreground/50">{comment.body}</p> : <>
             <div className="flex items-center gap-2.5">
               <Image src={comment.author.profileImageUrl ?? "/mascot/default.png"} alt="" width={36} height={36}
                 className={`size-9 shrink-0 rounded-full ${comment.author.profileImageUrl ? "object-cover" : "object-contain"}`} />
@@ -132,6 +167,12 @@ export function SharingDiscussion({ id, communityId, initial }: { id: number; co
                   {comment.edited && <span>수정됨</span>}
                 </div>
               </div>
+              {!comment.mine && (
+                <Button type="button" variant="ghost" size="icon" className="size-11 shrink-0 text-foreground/60" disabled={busy}
+                  aria-label={`${comment.author.name}님에게 답글`} title="답글" onClick={() => startReply(comment)}>
+                  <Reply className="size-4" aria-hidden="true" />
+                </Button>
+              )}
               {comment.mine && editingId !== comment.id && (
                 <div className="flex shrink-0 items-center">
                   <Button type="button" variant="ghost" size="icon" className="size-11 text-foreground/60" disabled={busy}
@@ -162,19 +203,42 @@ export function SharingDiscussion({ id, communityId, initial }: { id: number; co
                   </Button>
                 </div>
               </form>
-            ) : <p className="mt-1 whitespace-pre-wrap break-words p-2 text-sm leading-relaxed">{comment.body}</p>}
+            ) : (
+              <p className="mt-1 whitespace-pre-wrap break-words p-2 text-sm leading-relaxed">
+                {comment.replyToName && <span className="mr-1 font-bold text-foreground/60">@{comment.replyToName}</span>}
+                {comment.body}
+              </p>
+            )}
+            </>}
           </li>
         ))}
       </ol>
-      <form className="mt-5 space-y-2" onSubmit={(event) => { event.preventDefault(); submit(); }}>
-        <label htmlFor="sharing-comment" className="text-sm font-bold">댓글 남기기</label>
-        <textarea id="sharing-comment" value={body} maxLength={1000} rows={3} disabled={busy}
-          placeholder="나눔을 읽고 전하고 싶은 마음을 남겨 주세요."
-          onChange={(event) => { setBody(event.target.value); requestId.current = null; }}
-          className="w-full resize-y rounded-xl border border-border bg-background p-3 text-base focus-visible:outline-2 focus-visible:outline-ring" />
-        <div className="flex justify-end">
-          <Button type="submit" disabled={busy || !body.trim()}>댓글 남기기</Button>
+      <form className="mt-5 flex items-end gap-2" onSubmit={(event) => { event.preventDefault(); submit(); }}>
+        <div className="flex min-w-0 flex-1 items-start gap-1.5 rounded-xl border border-border bg-background p-3 focus-within:outline-2 focus-within:outline-ring">
+          {/* @이름은 본문이 아니다. 맨 앞에서 백스페이스를 누르거나 직접 누르면 지워지고 일반 댓글이 된다. */}
+          {replyTo?.author && (
+            <button type="button" disabled={busy} onClick={cancelReply}
+              aria-label={`${replyTo.author.name}님에게 답글 취소`} title="눌러서 답글 취소"
+              className="max-w-[40%] shrink-0 truncate rounded text-base font-bold text-foreground/60 focus-visible:outline-2 focus-visible:outline-ring">
+              @{replyTo.author.name}
+            </button>
+          )}
+          <textarea id="sharing-comment" aria-label="댓글 남기기" ref={input} value={body} maxLength={1000} rows={3} disabled={busy}
+            placeholder={replyTo ? "답글을 남겨 주세요." : "나눔을 읽고 전하고 싶은 마음을 남겨 주세요."}
+            onChange={(event) => { setBody(event.target.value); requestId.current = null; }}
+            onKeyDown={(event) => {
+              if (replyTo && event.key === "Backspace" && !event.nativeEvent.isComposing
+                && event.currentTarget.selectionStart === 0 && event.currentTarget.selectionEnd === 0) {
+                event.preventDefault();
+                cancelReply();
+              }
+            }}
+            className="block min-w-0 flex-1 resize-y bg-transparent text-base outline-none" />
         </div>
+        <Button type="submit" size="icon" className="size-11 shrink-0 text-white" disabled={busy || !body.trim()}
+          aria-label={replyTo ? "답글 남기기" : "댓글 남기기"} title="남기기">
+          <Send className="size-4" aria-hidden="true" />
+        </Button>
       </form>
       {error && <p role="alert" className="mt-3 text-sm text-destructive">{error}</p>}
     </section>

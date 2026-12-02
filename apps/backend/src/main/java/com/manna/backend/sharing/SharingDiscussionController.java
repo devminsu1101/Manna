@@ -19,7 +19,8 @@ public class SharingDiscussionController {
         this.service = service;
         this.currentUser = currentUser;
     }
-    public record CommentRequest(@NotBlank @Size(max = 1000) String body, @NotNull UUID requestId) {}
+    /** replyToCommentId가 있으면 답글이다. 묶음과 @ 대상은 서버가 그 댓글에서 찾는다. */
+    public record CommentRequest(@NotBlank @Size(max = 1000) String body, @NotNull UUID requestId, Integer replyToCommentId) {}
     public record EditCommentRequest(@NotBlank @Size(max = 1000) String body) {}
     public record ReactionRequest(@NotBlank String key) {}
 
@@ -32,7 +33,7 @@ public class SharingDiscussionController {
     @ResponseStatus(HttpStatus.CREATED)
     public SharingDiscussionService.Comment comment(@AuthenticationPrincipal OidcUser principal,
             @PathVariable int id, @RequestParam int communityId, @Valid @RequestBody CommentRequest req) {
-        return service.comment(currentUser.id(principal), id, communityId, req.body(), req.requestId());
+        return service.comment(currentUser.id(principal), id, communityId, req.body(), req.requestId(), req.replyToCommentId());
     }
     @PatchMapping("/comments/{commentId}")
     public SharingDiscussionService.Comment update(@AuthenticationPrincipal OidcUser principal, @PathVariable int id,
