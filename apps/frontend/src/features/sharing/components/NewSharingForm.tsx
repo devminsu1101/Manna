@@ -20,7 +20,7 @@ export const FIELD_CLASS =
   "w-full rounded-xl border border-border bg-white p-4 text-foreground outline-none placeholder:text-foreground/30 focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50";
 
 /**
- * 공동체 나눔 폼. + 화면(`ComposeSwitcher`)에서 "공동체 나눔"을 고르면 뜬다. 시안 `나눔1 - 일상Detail.png`.
+ * 공동체 나눔 폼. `/sharings/new`가 쓴다. 시안 `나눔1 - 일상Detail.png`.
  *
  * **일상 · 성경 구분이 없다**(D-3610) — 쓰는 사람에게 의미가 없었다. 저장 `type`은 `daily`로 고정하고
  * 성경 구절 참조도 비운다(4컬럼 전부 NULL이면 CHECK 통과). 스키마 · API는 그대로다.
