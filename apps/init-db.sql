@@ -136,7 +136,9 @@ CREATE TABLE IF NOT EXISTS sharings (
     chapter_num INT,
     verse_start INT,
     verse_end INT,                                   -- 단절 참조(요 3:16)면 NULL
+    photo_urls TEXT[] NOT NULL DEFAULT '{}',         -- 붙인 사진 주소(Vercel Blob). 배열 순서가 보이는 순서
     created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+    CONSTRAINT sharings_photo_count CHECK (cardinality(photo_urls) <= 5),
     CONSTRAINT sharings_type_valid CHECK (type IN ('daily','scripture','prayer')),
     CONSTRAINT sharings_visibility_valid CHECK (visibility IN ('public','anonymous')),
     -- 성경 참조는 전부 있거나 전부 없어야 한다(부분 참조 금지).

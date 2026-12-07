@@ -40,12 +40,16 @@ public class SharingController {
                 @Size(max = 2000, message = "내용은 2000자까지입니다.")
                 String body,
             // 나눔은 방에 거는 글이다(D-3501)
-            @NotEmpty(message = "나눌 공동체를 하나 이상 골라 주세요.") List<@NotNull Integer> communityIds) {}
+            @NotEmpty(message = "나눌 공동체를 하나 이상 골라 주세요.") List<@NotNull Integer> communityIds,
+            // 없으면 사진 없는 글. 주소는 Next `/api/v1/sharing-photo`가 올리고 돌려준 것이다.
+            @Size(max = 5, message = "사진은 5장까지입니다.") List<@NotBlank @Size(max = 2048) String> photoUrls) {}
 
     public record UpdateRequest(
             @NotBlank(message = "내용을 입력해 주세요.")
                 @Size(max = 2000, message = "내용은 2000자까지입니다.")
-                String body) {}
+                String body,
+            // null이면 사진은 그대로, 목록이면 통째로 바꾼다(빈 목록 = 전부 빼기).
+            @Size(max = 5, message = "사진은 5장까지입니다.") List<@NotBlank @Size(max = 2048) String> photoUrls) {}
 
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
@@ -53,7 +57,7 @@ public class SharingController {
             @AuthenticationPrincipal OidcUser principal,
             @Valid @RequestBody CreateRequest req) {
         return service.create(
-            currentUser.id(principal), req.type(), req.body(), req.communityIds());
+            currentUser.id(principal), req.type(), req.body(), req.communityIds(), req.photoUrls());
     }
 
     @GetMapping                                                 // 한 방의 나눔 — 공동체별로만 본다(D-3502)
@@ -75,13 +79,13 @@ public class SharingController {
         return service.detail(currentUser.id(principal), id, communityId);
     }
 
-    @PatchMapping("/{id}")                                      // 본문만(D-3504), 작성자만
+    @PatchMapping("/{id}")                                      // 본문 · 사진(D-3504), 작성자만
     @ResponseStatus(HttpStatus.NO_CONTENT)
     public void update(
             @AuthenticationPrincipal OidcUser principal,
             @PathVariable Integer id,
             @Valid @RequestBody UpdateRequest req) {
-        service.update(currentUser.id(principal), id, req.body());
+        service.update(currentUser.id(principal), id, req.body(), req.photoUrls());
     }
 
     @DeleteMapping("/{id}")                                     // 작성자만(D-3506)

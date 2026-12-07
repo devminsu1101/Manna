@@ -22,7 +22,7 @@ export default async function EditSharingPage({ params }: PageProps) {
       topBar={<MainTopBar icon="/mascot/together.png" title="나눔 수정" />}
       className="flex flex-col space-y-2"
     >
-      <EditSharingForm id={sharing.id} initialBody={sharing.body} />
+      <EditSharingForm id={sharing.id} initialBody={sharing.body} initialPhotoUrls={sharing.photoUrls} />
       <Button asChild variant="ghost" size="block">
         <Link href={`/sharings/${sharing.id}`}>취소</Link>
       </Button>

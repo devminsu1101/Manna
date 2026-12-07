@@ -14,6 +14,7 @@ import {
 import type { CommunitySummary } from "@/features/community/types";
 import { apiFetch } from "@/lib/api";
 import { cn } from "@/lib/utils";
+import { PhotoPicker, uploadPhotos, type Photo } from "./PhotoPicker";
 
 /** `/communities/new`의 입력 필드와 같은 테두리·포커스. 프리미티브가 없어 클래스를 옮겨 쓴다. */
 export const FIELD_CLASS =
@@ -38,6 +39,7 @@ export function NewSharingForm({
 }) {
   const router = useRouter();
   const [body, setBody] = useState("");
+  const [photos, setPhotos] = useState<Photo[]>([]);
   const [selected, setSelected] = useState<number[]>(preselected);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -51,10 +53,12 @@ export function NewSharingForm({
     setSubmitting(true);
     setError(null);
     try {
+      // 사진을 먼저 올리고 받은 주소를 글과 함께 보낸다. 여러 방이어도 사진은 한 번만 올라간다.
+      const photoUrls = await uploadPhotos(photos);
       const res = await apiFetch("/api/v1/sharings", {
         method: "POST",
         headers: { "content-type": "application/json" },
-        body: JSON.stringify({ type: "daily", body, communityIds: selected }),
+        body: JSON.stringify({ type: "daily", body, communityIds: selected, photoUrls }),
       });
       if (res.status === 401) return router.push("/login");
       const json = await res.json().catch(() => null);
@@ -64,8 +68,9 @@ export function NewSharingForm({
         return;
       }
       router.push(`/sharings/${json.id}`);
-    } catch {
-      setError("올리지 못했어요. 잠시 후 다시 시도해 주세요.");
+    } catch (e) {
+      // 사진 업로드 실패는 이유(크기 · 형식)를 그대로 보여 준다.
+      setError(e instanceof Error && e.message ? e.message : "올리지 못했어요. 잠시 후 다시 시도해 주세요.");
       setSubmitting(false);
     }
   }
@@ -81,6 +86,7 @@ export function NewSharingForm({
           placeholder="요즘 어떻게 지내시는지, 말씀에서 받은 은혜를 나눠 주세요"
           className={cn(FIELD_CLASS, "min-h-40 resize-none leading-relaxed")}
         />
+        <PhotoPicker photos={photos} onChange={setPhotos} disabled={submitting} />
       </CommunitySection>
 
       <CommunitySection

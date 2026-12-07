@@ -1,3 +1,4 @@
+import { PhotoStrip } from "./PhotoStrip";
 import { SharingActionsMenu } from "./SharingActionsMenu";
 import { SharingCounts } from "./SharingCounts";
 import Image from "next/image";
@@ -50,6 +51,12 @@ export function SharingArticle({ sharing, profileHref, preview = false }: {
       </Link>
       {sharing.mine && <SharingActionsMenu id={sharing.id} communityId={sharing.communityId} preview={preview} />}
       </div>
+      {/* 사진은 글 위. 미리보기에서는 누르면 상세로 가고, 크게 보기는 상세에서만 된다. */}
+      <PhotoStrip
+        urls={sharing.photoUrls}
+        href={preview ? sharingHref(sharing) : undefined}
+        className="mb-3"
+      />
       {preview ? (
         <Link
           href={sharingHref(sharing)}
@@ -58,7 +65,7 @@ export function SharingArticle({ sharing, profileHref, preview = false }: {
           {body}
         </Link>
       ) : body}
-      {preview && <SharingCounts key={`${sharing.reactionCount}:${sharing.hearted}`} sharing={sharing} />}
+      {preview &&<SharingCounts key={`${sharing.reactionCount}:${sharing.hearted}`} sharing={sharing} />}
     </article>
   );
 }

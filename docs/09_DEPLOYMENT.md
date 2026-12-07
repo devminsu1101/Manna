@@ -168,6 +168,7 @@ psql "DATABASE_PUBLIC_URL값" -v ON_ERROR_STOP=1 -f apps/migrations/2026-11-04_p
 | 2026-10-21 | D-3620 로그인 유지 | `init-db.sql`의 `SPRING_SESSION` 블록 |
 | 2026-10-23 | D-3624 공동체 카드 꾸미기 | 아래 |
 | 2026-10-23 | D-3625 읽기 전용 관리자 | 아래 |
+| 2026-12-07 | 나눔 사진 0~5장 | `apps/migrations/2026-12-07_sharing_photos.sql` — 백엔드 배포 **전에** 적용 |
 
 ```sql
 -- D-3624

@@ -19,6 +19,7 @@ export function SharingRow({ sharing }: { sharing: Sharing }) {
           <span className="block truncate text-foreground">{firstLine}</span>
           <span className="block text-xs text-foreground/50">
             {sharing.author.name} · {sharing.createdAt.slice(0, 10)}
+            {sharing.photoUrls?.length > 0 && ` · 사진 ${sharing.photoUrls.length}`}
           </span>
         </Link>
         <SharingCounts key={`${sharing.reactionCount}:${sharing.hearted}`} sharing={sharing} />

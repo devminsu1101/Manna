@@ -11,7 +11,10 @@ import jakarta.persistence.JoinColumn;
 import jakarta.persistence.ManyToOne;
 import jakarta.persistence.Table;
 import java.time.OffsetDateTime;
+import java.util.List;
 import org.hibernate.annotations.CreationTimestamp;
+import org.hibernate.annotations.JdbcTypeCode;
+import org.hibernate.type.SqlTypes;
 
 /**
  * 나눔. init-db.sql의 sharings 테이블. 기도제목은 type='prayer'인 나눔이다(별도 테이블 없음).
@@ -48,6 +51,11 @@ public class Sharing {
     @Column(nullable = false)
     private String body;
 
+    /** 붙인 사진 주소(Vercel Blob). 배열 순서가 보이는 순서다. 최대 5장(DB CHECK). 기도제목은 늘 비어 있다. */
+    @JdbcTypeCode(SqlTypes.ARRAY)
+    @Column(name = "photo_urls", nullable = false, columnDefinition = "text[]")
+    private String[] photoUrls = new String[0];
+
     @CreationTimestamp
     @Column(name = "created_at", nullable = false, updatable = false)
     private OffsetDateTime createdAt;
@@ -81,9 +89,18 @@ public class Sharing {
         return body;
     }
 
-    /** 수정은 본문만이다 — 타입·공유한 방은 고정(D-3504). */
+    /** 수정은 본문과 사진이다 — 타입·공유한 방은 고정(D-3504). */
     public void updateBody(String body) {
         this.body = body;
+    }
+
+    public List<String> getPhotoUrls() {
+        return List.of(photoUrls);
+    }
+
+    /** 목록을 통째로 바꾼다. 방마다 글이 따로라(D-3507) 이 글의 사진만 바뀐다. */
+    public void updatePhotos(List<String> urls) {
+        this.photoUrls = urls.toArray(String[]::new);
     }
 
     public OffsetDateTime getCreatedAt() {

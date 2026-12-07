@@ -1,5 +1,6 @@
 package com.manna.backend.sharing;
 
+import com.manna.backend.auth.ProfilePhoto;
 import com.manna.backend.common.ApiException;
 import com.manna.backend.community.CommunityService;
 import com.manna.backend.domain.User;
@@ -55,6 +56,7 @@ public class SharingService {
             Integer id,
             String type,
             String body,
+            List<String> photoUrls,
             Author author,
             OffsetDateTime createdAt,
             boolean mine,
@@ -67,10 +69,12 @@ public class SharingService {
     // ── POST /sharings ───────────────────────────────────────────────────
 
     @Transactional
-    public Created create(Integer userId, String type, String body, List<Integer> communityIds) {
+    public Created create(
+            Integer userId, String type, String body, List<Integer> communityIds, List<String> photoUrls) {
         if (!Sharing.DAILY.equals(type) && !Sharing.SCRIPTURE.equals(type)) {
             throw ApiException.badRequest("나눔 종류는 daily 또는 scripture입니다.");
         }
+        List<String> photos = photoUrls == null ? List.of() : requireUploaded(photoUrls);
         Set<Integer> ids = new LinkedHashSet<>(communityIds);
         // 같은 규칙으로 막는다: 없는 방·pending 404, 비멤버 403.
         Map<Integer, String> names = new LinkedHashMap<>();
@@ -82,7 +86,10 @@ public class SharingService {
         Integer first = null;
         Set<Integer> notified = new HashSet<>(Set.of(userId));
         for (Integer id : ids) {
-            Sharing s = sharings.save(new Sharing(author, type, Sharing.PUBLIC, body.strip()));
+            // 사진은 방마다 같은 주소를 각자의 목록으로 가진다 — 한 방에서 고쳐도 다른 방은 그대로다.
+            Sharing draft = new Sharing(author, type, Sharing.PUBLIC, body.strip());
+            draft.updatePhotos(photos);
+            Sharing s = sharings.save(draft);
             sharings.shareTo(s.getId(), id);
             if (first == null) {
                 first = s.getId();
@@ -157,8 +164,14 @@ public class SharingService {
     // ── PATCH /sharings/{id} ─────────────────────────────────────────────
 
     @Transactional
-    public void update(Integer userId, Integer sharingId, String body) {
-        requireMine(userId, sharingId).updateBody(body.strip());
+    public void update(Integer userId, Integer sharingId, String body, List<String> photoUrls) {
+        Sharing s = requireMine(userId, sharingId);
+        s.updateBody(body.strip());
+        if (photoUrls != null) {
+            // ponytail: 빠진 사진의 Blob은 지우지 않는다 — 다른 방의 글이 같은 주소를 가리킬 수 있다.
+            // 저장 용량이 문제가 되면 어느 글도 가리키지 않는 Blob을 치우는 작업을 따로 둔다.
+            s.updatePhotos(requireUploaded(photoUrls));
+        }
     }
 
     // ── DELETE /sharings/{id} ────────────────────────────────────────────
@@ -190,6 +203,14 @@ public class SharingService {
         throw notFound();
     }
 
+    /** 우리가 올린 사진 주소만 받는다 — 아무 주소나 저장하면 남의 화면에 임의 이미지를 띄울 수 있다. */
+    private static List<String> requireUploaded(List<String> urls) {
+        if (!urls.stream().allMatch(ProfilePhoto::isUploaded)) {
+            throw ApiException.badRequest("사진 주소를 확인해 주세요.");
+        }
+        return urls;
+    }
+
     private static boolean isMine(Sharing s, Integer userId) {
         return s.getAuthor().getId().equals(userId);
     }
@@ -204,6 +225,7 @@ public class SharingService {
             s.getId(),
             s.getType(),
             s.getBody(),
+            s.getPhotoUrls(),
             new Author(a.getId(), a.getName(), a.getProfileImageUrl()),
             // 응답 시각은 +09:00(D-3402) — 화면이 앞 10자를 날짜로 쓴다.
             s.getCreatedAt().atZoneSameInstant(PrayerService.KST).toOffsetDateTime(),

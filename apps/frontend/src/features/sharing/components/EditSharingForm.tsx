@@ -8,11 +8,21 @@ import { CommunitySection } from "@/features/community/components/CommunitySecti
 import { apiFetch } from "@/lib/api";
 import { cn } from "@/lib/utils";
 import { FIELD_CLASS } from "./NewSharingForm";
+import { PhotoPicker, fromUrls, uploadPhotos, type Photo } from "./PhotoPicker";
 
-/** 나눔 고치기. 본문만이다 — 타입·공유한 방은 그대로(D-3504). */
-export function EditSharingForm({ id, initialBody }: { id: number; initialBody: string }) {
+/** 나눔 고치기. 본문과 사진이다 — 타입·공유한 방은 그대로(D-3504). 이 방의 글만 바뀐다(D-3507). */
+export function EditSharingForm({
+  id,
+  initialBody,
+  initialPhotoUrls,
+}: {
+  id: number;
+  initialBody: string;
+  initialPhotoUrls: string[];
+}) {
   const router = useRouter();
   const [body, setBody] = useState(initialBody);
+  const [photos, setPhotos] = useState<Photo[]>(() => fromUrls(initialPhotoUrls));
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -24,7 +34,7 @@ export function EditSharingForm({ id, initialBody }: { id: number; initialBody: 
       const res = await apiFetch(`/api/v1/sharings/${id}`, {
         method: "PATCH",
         headers: { "content-type": "application/json" },
-        body: JSON.stringify({ body }),
+        body: JSON.stringify({ body, photoUrls: await uploadPhotos(photos) }),
       });
       if (res.status === 401) return router.push("/login");
       if (!res.ok) {
@@ -35,8 +45,8 @@ export function EditSharingForm({ id, initialBody }: { id: number; initialBody: 
       }
       router.push(`/sharings/${id}`);
       router.refresh();
-    } catch {
-      setError("저장하지 못했어요. 잠시 후 다시 시도해 주세요.");
+    } catch (e) {
+      setError(e instanceof Error && e.message ? e.message : "저장하지 못했어요. 잠시 후 다시 시도해 주세요.");
       setSubmitting(false);
     }
   }
@@ -51,6 +61,7 @@ export function EditSharingForm({ id, initialBody }: { id: number; initialBody: 
           maxLength={2000}
           className={cn(FIELD_CLASS, "min-h-40 resize-none leading-relaxed")}
         />
+        <PhotoPicker photos={photos} onChange={setPhotos} disabled={submitting} />
       </CommunitySection>
 
       <Button

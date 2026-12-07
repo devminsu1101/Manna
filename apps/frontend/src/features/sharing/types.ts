@@ -22,6 +22,8 @@ export type Sharing = {
   id: number;
   type: SharingType;
   body: string;
+  /** 붙인 사진 주소. 0~5장, 배열 순서가 보이는 순서다. */
+  photoUrls: string[];
   author: { userId: number; name: string; profileImageUrl: string | null };
   /** +09:00(KST). 앞 10자가 날짜다. */
   createdAt: string;

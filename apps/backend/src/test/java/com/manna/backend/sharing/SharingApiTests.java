@@ -153,6 +153,50 @@ class SharingApiTests {
     }
 
     @Test
+    void 사진은_다섯장까지_올린_순서대로_붙고_방마다_따로_고친다() throws Exception {
+        User a = user("a");
+        Community one = room("A방", a);
+        Community two = room("B방", a);
+        String p = "https://x.public.blob.vercel-storage.com/";
+        String rooms = "\"communityIds\":[" + one.getId() + "," + two.getId() + "]";
+        String head = "{\"type\":\"daily\",\"body\":\"사진 글\"," + rooms + ",\"photoUrls\":[";
+
+        // 6장 · 남의 주소는 못 올린다
+        share("a", head + "\"" + String.join("\",\"", java.util.Collections.nCopies(6, p + "x.jpg")) + "\"]}")
+            .andExpect(status().isBadRequest());
+        share("a", head + "\"https://evil.example.com/x.jpg\"]}").andExpect(status().isBadRequest());
+
+        int id = JsonPath.read(
+            share("a", head + "\"" + p + "1.jpg\",\"" + p + "2.jpg\"]}")
+                .andExpect(status().isCreated()).andReturn().getResponse().getContentAsString(),
+            "$.id");
+        mvc.perform(get("/api/v1/sharings/" + id).with(as("a")))
+            .andExpect(jsonPath("$.photoUrls[0]").value(p + "1.jpg"))
+            .andExpect(jsonPath("$.photoUrls[1]").value(p + "2.jpg"));
+
+        // 사진을 안 보내면 그대로, 보내면 그 방 글만 통째로 바뀐다
+        mvc.perform(patch("/api/v1/sharings/" + id).with(as("a")).with(csrf())
+                .contentType(MediaType.APPLICATION_JSON).content("{\"body\":\"고친 글\"}"))
+            .andExpect(status().isNoContent());
+        mvc.perform(get("/api/v1/sharings/" + id).with(as("a")))
+            .andExpect(jsonPath("$.photoUrls.length()").value(2));
+        mvc.perform(patch("/api/v1/sharings/" + id).with(as("a")).with(csrf())
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"body\":\"고친 글\",\"photoUrls\":[\"" + p + "2.jpg\",\"" + p + "3.jpg\"]}"))
+            .andExpect(status().isNoContent());
+        mvc.perform(get("/api/v1/sharings/" + id).with(as("a")))
+            .andExpect(jsonPath("$.photoUrls[0]").value(p + "2.jpg"))
+            .andExpect(jsonPath("$.photoUrls[1]").value(p + "3.jpg"));
+        mvc.perform(get("/api/v1/sharings?communityId=" + two.getId()).with(as("a")))
+            .andExpect(jsonPath("$.sharings[0].photoUrls[0]").value(p + "1.jpg"))
+            .andExpect(jsonPath("$.sharings[0].photoUrls.length()").value(2));
+
+        // 사진 없이 올린 글은 빈 목록
+        mvc.perform(get("/api/v1/sharings/" + shareTo("a", "글만", one)).with(as("a")))
+            .andExpect(jsonPath("$.photoUrls").isEmpty());
+    }
+
+    @Test
     void 작성자만_고치고_지운다() throws Exception {
         User a = user("a");
         User b = user("b");
