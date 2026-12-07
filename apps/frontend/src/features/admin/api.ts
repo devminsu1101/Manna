@@ -49,6 +49,34 @@ export type AdminUserDetail = {
   requests: { id: number; body: string; visibility: "public" | "anonymous"; createdAt: string }[];
 };
 
+/** KST 하루치. 시각은 전부 ISO 문자열이다. */
+export type AdminActivity = {
+  date: string;
+  notifications: {
+    userId: number;
+    name: string;
+    createdAt: string;
+    readAt: string | null;
+    body: string;
+  }[];
+  prayerLogs: {
+    forUserId: number;
+    forName: string;
+    byUserId: number;
+    byName: string;
+    createdAt: string;
+  }[];
+  sharings: {
+    id: number;
+    authorId: number;
+    name: string;
+    type: "daily" | "scripture" | "prayer";
+    communityNames: string | null;
+    body: string;
+    createdAt: string;
+  }[];
+};
+
 async function adminGet<T>(path: string): Promise<T> {
   const res = await backendGet(`/admin${path}`);
   if (res.status === 403 || res.status === 404) notFound();
@@ -60,4 +88,6 @@ export const listAllCommunities = () => adminGet<AdminCommunity[]>("/communities
 export const listAllUsers = () => adminGet<AdminUser[]>("/users");
 export const getAdminCommunity = (id: number) =>
   adminGet<AdminCommunityDetail>(`/communities/${id}`);
-export const getAdminUser = (id: number) => adminGet<AdminUserDetail>(`/users/${id}`);
+export const getAdminActivity = (date?: string) =>
+  adminGet<AdminActivity>(date ? `/activity?date=${date}` : "/activity");
+export const getAdminUser =(id: number) => adminGet<AdminUserDetail>(`/users/${id}`);

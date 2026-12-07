@@ -22,6 +22,7 @@ export default async function AdminPage() {
 
   return (
     <AppShell topBar={<MainTopBar title="관리자" />} className="space-y-6">
+      <Button asChild variant="outline" size="block"><Link href="/admin/activity">오늘의 활동</Link></Button>
       <Button asChild variant="outline" size="block"><Link href="/admin/updates">업데이트 소식 관리</Link></Button>
       <CommunitySection icon="/mascot/together.png" title={`공동체 ${communities.length}`} surface="warm">
         {communities.map((c) => (

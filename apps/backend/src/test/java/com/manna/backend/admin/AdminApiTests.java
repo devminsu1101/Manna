@@ -85,6 +85,27 @@ class AdminApiTests {
     }
 
     @Test
+    void 일별_활동은_관리자만_그_날짜_것만_본다() throws Exception {
+        User admin = user("admin");
+        admin.setAdmin(true);
+        User writer = user("writer");
+        Sharing s = sharings.saveAndFlush(new Sharing(writer, Sharing.PRAYER, "public", "오늘의 기도제목"));
+        jdbc.update("INSERT INTO prayer_logs (prayed_for_user_id, pray_by, prayed_on) VALUES (?, ?, CURRENT_DATE)",
+            writer.getId(), admin.getId());
+        String mine = "$.sharings[?(@.id == " + s.getId() + ")]";
+
+        mvc.perform(get("/api/v1/admin/activity").with(as("admin")))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath(mine + ".name").value("writer"))
+            .andExpect(jsonPath("$.prayerLogs[?(@.forUserId == " + writer.getId() + ")].byName").value("admin"));
+        mvc.perform(get("/api/v1/admin/activity?date=2000-01-01").with(as("admin")))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.date").value("2000-01-01"))
+            .andExpect(jsonPath(mine).isEmpty());
+        mvc.perform(get("/api/v1/admin/activity").with(as("writer"))).andExpect(status().isForbidden());
+    }
+
+    @Test
     void 시험_알림은_관리자만_구독한_대상_한명에게_보낸다() throws Exception {
         User admin = user("admin");
         admin.setAdmin(true);

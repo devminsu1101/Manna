@@ -12,10 +12,16 @@ import com.manna.backend.notification.PushSubscriptionRepository;
 import com.manna.backend.repository.UserRepository;
 import com.manna.backend.sharing.Sharing;
 import com.manna.backend.sharing.SharingRepository;
+import com.manna.backend.prayer.PrayerService;
+import java.sql.Date;
+import java.time.LocalDate;
 import java.time.OffsetDateTime;
 import java.util.Comparator;
 import java.util.List;
 import org.springframework.data.domain.Sort;
+import org.springframework.format.annotation.DateTimeFormat;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.security.oauth2.core.oidc.user.OidcUser;
 import org.springframework.http.HttpStatus;
@@ -47,6 +53,7 @@ public class AdminController {
     private final SharingRepository sharings;
     private final NotificationService notifications;
     private final PushSubscriptionRepository pushSubscriptions;
+    private final JdbcTemplate jdbc;
 
     public AdminController(
             CurrentUser currentUser,
@@ -55,7 +62,9 @@ public class AdminController {
             CommunityMemberRepository members,
             SharingRepository sharings,
             NotificationService notifications,
-            PushSubscriptionRepository pushSubscriptions) {
+            PushSubscriptionRepository pushSubscriptions,
+            JdbcTemplate jdbc) {
+        this.jdbc = jdbc;
         this.currentUser = currentUser;
         this.users = users;
         this.communities = communities;
@@ -117,6 +126,90 @@ public class AdminController {
         if (count == 0) throw ApiException.conflict("대상 사용자가 알림을 켠 기기가 없어요.");
         var notification = notifications.adminTest(request.userId(), request.message().trim());
         return new TestNotificationResult(notification.getId(), count);
+    }
+
+    // ── GET /admin/activity?date=YYYY-MM-DD ──────────────────────────────
+
+    public record NotificationLog(
+            Integer userId, String name, OffsetDateTime createdAt, OffsetDateTime readAt, String body) {}
+
+    public record PrayerLogRow(
+            Integer forUserId, String forName, Integer byUserId, String byName, OffsetDateTime createdAt) {}
+
+    /** communityNames: 여러 방에 올린 나눔은 한 줄로 합친다. 기도제목은 방이 없어 null. */
+    public record SharingLog(
+            Integer id,
+            Integer authorId,
+            String name,
+            String type,
+            String communityNames,
+            String body,
+            OffsetDateTime createdAt) {}
+
+    public record Activity(
+            LocalDate date,
+            List<NotificationLog> notifications,
+            List<PrayerLogRow> prayerLogs,
+            List<SharingLog> sharings) {}
+
+    /** KST 하루치 기도 소식 알림 · 기도 로그 · 나눔. 날짜가 없으면 오늘(KST). */
+    @GetMapping("/activity")
+    @Transactional(readOnly = true)
+    public Activity activity(
+            @AuthenticationPrincipal OidcUser principal,
+            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate date) {
+        requireAdmin(principal);
+        LocalDate day = date != null ? date : LocalDate.now(PrayerService.KST);
+        Date param = Date.valueOf(day);
+        return new Activity(
+            day,
+            jdbc.query(
+                "SELECT n.user_id, u.name, n.created_at, n.read_at, n.body"
+                    + " FROM notifications n JOIN users u ON n.user_id = u.id"
+                    + " WHERE n.type = 'prayed_for_you'"
+                    + " AND (n.created_at AT TIME ZONE 'Asia/Seoul')::date = ?"
+                    + " ORDER BY n.created_at DESC",
+                (rs, i) ->
+                    new NotificationLog(
+                        rs.getInt(1),
+                        rs.getString(2),
+                        rs.getObject(3, OffsetDateTime.class),
+                        rs.getObject(4, OffsetDateTime.class),
+                        rs.getString(5)),
+                param),
+            jdbc.query(
+                "SELECT pl.prayed_for_user_id, u_for.name, pl.pray_by, u_by.name, pl.created_at"
+                    + " FROM prayer_logs pl"
+                    + " JOIN users u_by ON pl.pray_by = u_by.id"
+                    + " JOIN users u_for ON pl.prayed_for_user_id = u_for.id"
+                    + " WHERE (pl.created_at AT TIME ZONE 'Asia/Seoul')::date = ?"
+                    + " ORDER BY pl.created_at DESC",
+                (rs, i) ->
+                    new PrayerLogRow(
+                        rs.getInt(1),
+                        rs.getString(2),
+                        rs.getInt(3),
+                        rs.getString(4),
+                        rs.getObject(5, OffsetDateTime.class)),
+                param),
+            jdbc.query(
+                "SELECT sh.id, sh.author_id, u.name, sh.type,"
+                    + " string_agg(c.name, ', ' ORDER BY c.name), sh.body, sh.created_at"
+                    + " FROM sharings sh JOIN users u ON sh.author_id = u.id"
+                    + " LEFT JOIN sharing_communities sc ON sc.sharing_id = sh.id"
+                    + " LEFT JOIN communities c ON c.id = sc.community_id"
+                    + " WHERE (sh.created_at AT TIME ZONE 'Asia/Seoul')::date = ?"
+                    + " GROUP BY sh.id, u.name ORDER BY sh.id DESC",
+                (rs, i) ->
+                    new SharingLog(
+                        rs.getInt(1),
+                        rs.getInt(2),
+                        rs.getString(3),
+                        rs.getString(4),
+                        rs.getString(5),
+                        rs.getString(6),
+                        rs.getObject(7, OffsetDateTime.class)),
+                param));
     }
 
     // ── GET /admin/communities ───────────────────────────────────────────
