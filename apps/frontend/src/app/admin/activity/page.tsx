@@ -3,6 +3,14 @@ import Link from "next/link";
 
 import { AppShell } from "@/components/AppShell";
 import { Button } from "@/components/ui/button";
+import {
+  Sheet,
+  SheetContent,
+  SheetDescription,
+  SheetHeader,
+  SheetTitle,
+  SheetTrigger,
+} from "@/components/ui/sheet";
 import { getAdminActivity } from "@/features/admin/api";
 import { DateJump } from "@/features/admin/DateJump";
 import { Paged } from "@/features/admin/Paged";
@@ -83,21 +91,37 @@ export default async function AdminActivityPage({
 
       <CommunitySection icon="/mascot/together.png" title={`나눔 ${sharings.length}`} surface="warm">
         {sharings.length === 0 && <EmptyRow>이 날 올라온 나눔이 없어요.</EmptyRow>}
-        <Paged key={date}>{sharings.map((s) => (
-          <div key={s.id} className={ROW}>
-            <p className={HEAD}>
-              <span className="min-w-0 truncate">
-                <b>{s.name} ({s.authorId})</b>{" "}
-                <span className={SUB}>
-                  {TYPE_LABEL[s.type]}
-                  {s.type !== "prayer" && s.communityNames && ` · ${s.communityNames}`}
-                </span>
-              </span>
-              <span className={SUB}>{time(s.createdAt)}</span>
-            </p>
-            <p className="mt-1 line-clamp-4 whitespace-pre-wrap break-words text-foreground/80">{s.body}</p>
-          </div>
-        ))}</Paged>
+        <Paged key={date}>{sharings.map((s) => {
+          const kind =
+            TYPE_LABEL[s.type] + (s.type !== "prayer" && s.communityNames ? ` · ${s.communityNames}` : "");
+          return (
+            // 줄을 누르면 하단 시트로 전문을 본다. button 안이라 줄은 p 대신 block span.
+            <Sheet key={s.id}>
+              <SheetTrigger asChild>
+                <button type="button" className={`${ROW} block w-full text-left`}>
+                  <span className={HEAD}>
+                    <span className="min-w-0 truncate">
+                      <b>{s.name} ({s.authorId})</b> <span className={SUB}>{kind}</span>
+                    </span>
+                    <span className={SUB}>{time(s.createdAt)}</span>
+                  </span>
+                  <span className="mt-1 line-clamp-4 whitespace-pre-wrap break-words text-foreground/80">
+                    {s.body}
+                  </span>
+                </button>
+              </SheetTrigger>
+              <SheetContent side="bottom" className="mx-auto max-h-[85dvh] max-w-lg rounded-t-2xl">
+                <SheetHeader className="shrink-0 pr-12">
+                  <SheetTitle>{s.name} ({s.authorId})</SheetTitle>
+                  <SheetDescription>{kind} · {time(s.createdAt)}</SheetDescription>
+                </SheetHeader>
+                <p className="min-h-0 overflow-y-auto overscroll-contain whitespace-pre-wrap break-words px-4 pb-[max(1rem,env(safe-area-inset-bottom))] text-base text-foreground">
+                  {s.body}
+                </p>
+              </SheetContent>
+            </Sheet>
+          );
+        })}</Paged>
       </CommunitySection>
 
       <Button asChild variant="ghost" size="block"><Link href="/admin">관리자로</Link></Button>
