@@ -35,6 +35,7 @@ const NEXT_PERSON_DELAY_MS = 300;
  *   ponytail: 끝에서 익명 기도제목 구역(D-906)으로 넘어가는 건 그 구역이 생길 때 붙인다.
  * - 이번 주 기도마니또는 초록 링 — 핑크인 다른 사람과 구분된다. 기도하면 다른 사람처럼 회색.
  * - `initialUserId`(`/prayer?u=`)가 있으면 그 사람을 먼저 고른다. 공동체 대문의 기도마니또 카드가 보낸다.
+ *   `u=me`면 내 칸 — 이전 기도제목 목록에서 돌아올 때 쓴다.
  *
  * **보는 동안 줄 순서를 고정한다**(D-3628). 기도하면 서버가 다시 정렬해 주는데(안 한 사람 먼저) 그대로 따르면
  * 누른 사람이 줄 뒤로 튀어 나간다. 순서는 처음 그릴 때 것을 쓰고, 링 색 같은 데이터만 새로 받은 것을 쓴다.
@@ -47,7 +48,7 @@ export function PrayerStories({
 }: {
   me?: Me;
   people: PrayPerson[];
-  initialUserId?: number;
+  initialUserId?: number | typeof ME;
 }) {
   const [frozen] = useState(() => people.map((p) => p.userId));
   // 처음 순서대로, 그 사이 새로 보이게 된 사람은 뒤에. 안 보이게 된 사람은 빠진다.
@@ -61,7 +62,9 @@ export function PrayerStories({
     people.find((p) => p.userId === initialUserId) ??
     people.find((p) => !p.prayedByMeToday) ??
     people[0];
-  const [selected, setSelected] = useState<number | typeof ME>(first?.userId ?? ME);
+  const [selected, setSelected] = useState<number | typeof ME>(
+    initialUserId === ME && me ? ME : (first?.userId ?? ME),
+  );
   const selectedRef = useRef(selected);
   const advanceTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const person = selected === ME ? null : ordered.find((p) => p.userId === selected);
@@ -272,7 +275,9 @@ function MyPanel({ request }: { request: MyPrayerRequest | null }) {
       <div className="flex shrink-0 items-center justify-between">
         <h2 className="text-lg font-bold text-foreground">내 기도제목</h2>
         <Link
-          href="/mypage"
+          href="/prayer/requests"
+          // 떠나기 전에 지금 히스토리 항목을 내 칸 주소로 바꿔 둔다 — 뒤로가기로 와도 내 칸이 열린다.
+          onClick={() => window.history.replaceState(null, "", "/prayer?u=me")}
           className="flex shrink-0 items-center gap-0.5 text-xs font-bold text-foreground/50 transition-colors hover:text-foreground"
         >
           이전 기도제목

@@ -4,7 +4,7 @@ import { cn } from "@/lib/utils";
 import type { MyPrayerRequest } from "../types";
 
 /**
- * 마이페이지의 이전 기도제목(D-3609). 옛 `/prayer/requests` 화면을 여기로 합쳤다.
+ * 이전 기도제목 목록(D-3609). `/prayer/requests`가 쓴다.
  *
  * **고치지도 지우지도 않는다** — append-only라서다(D-1706). 새로 쓰면 그게 맨 위로 와서 "지금"이
  * 되고, 남들에게 보이는 것은 그 한 건뿐이다(조회 규칙이 최신 하나). 화면이 그 사실을 직접

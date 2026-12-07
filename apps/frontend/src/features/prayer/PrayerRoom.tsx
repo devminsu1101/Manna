@@ -23,7 +23,7 @@ export async function PrayerRoom({
   initialUserId,
   profile,
 }: {
-  initialUserId?: number;
+  initialUserId?: number | "me";
   profile?: { name: string; profileImageUrl: string | null };
 } = {}) {
   const [{ partners, members }, currentProfile, myRequests] = await Promise.all([

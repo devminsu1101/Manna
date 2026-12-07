@@ -15,5 +15,5 @@ export async function generateViewport({ searchParams }: Props): Promise<Viewpor
 export default async function PrayerPage({ searchParams }: Props) {
   const { focus, u } = await searchParams;
   if (focus === "1") return <FocusRoom />;
-  return <PrayerRoom initialUserId={u ? Number(u) : undefined} />;
+  return <PrayerRoom initialUserId={u === "me" ? "me" : u ? Number(u) : undefined} />;
 }

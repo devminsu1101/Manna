@@ -71,7 +71,7 @@ export function NewPrayerRequestForm() {
         setSubmitting(false);
         return;
       }
-      router.push("/mypage");
+      router.push("/prayer/requests");
     } catch {
       setError("올리지 못했어요. 잠시 후 다시 시도해 주세요.");
       setSubmitting(false);
