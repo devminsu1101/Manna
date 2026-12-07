@@ -4,14 +4,18 @@ import Link from "next/link";
 import { AppShell } from "@/components/AppShell";
 import { Button } from "@/components/ui/button";
 import { getAdminActivity } from "@/features/admin/api";
+import { DateJump } from "@/features/admin/DateJump";
 import { Paged } from "@/features/admin/Paged";
 import { CommunitySection, EmptyRow } from "@/features/community/components/CommunitySection";
 import { MainTopBar } from "@/features/home/MainTopBar";
 
 export const metadata: Metadata = { title: "일별 활동 | 만나" };
 
-const TYPE_LABEL = { daily: "일상", scripture: "말씀", prayer: "기도제목" } as const;
+const TYPE_LABEL = { daily: "나눔", scripture: "말씀", prayer: "기도제목" } as const;
 const ROW = "rounded-xl bg-white px-4 py-3 text-sm";
+/** 줄 머리: 왼쪽에 이름, 오른쪽 끝에 만든 시각. */
+const HEAD = "flex items-baseline justify-between gap-3 text-foreground";
+const SUB = "shrink-0 text-xs font-normal text-foreground/50";
 
 /** 서버가 어느 타임존이든 KST 시:분으로 보여 준다. */
 const time = (iso: string) =>
@@ -45,17 +49,7 @@ export default async function AdminActivityPage({
     <AppShell topBar={<MainTopBar title="일별 활동" />} className="space-y-6">
       <div className="flex items-center gap-2">
         <Button asChild variant="outline"><Link href={`/admin/activity?date=${shift(date, -1)}`}>이전</Link></Button>
-        <form method="get" className="flex min-w-0 flex-1 gap-2">
-          <input
-            type="date"
-            name="date"
-            defaultValue={date}
-            key={date}
-            aria-label="날짜"
-            className="min-w-0 flex-1 rounded-md border border-border bg-white px-3 py-2 text-sm"
-          />
-          <Button type="submit" variant="outline">보기</Button>
-        </form>
+        <DateJump key={date} date={date} />
         <Button asChild variant="outline"><Link href={`/admin/activity?date=${shift(date, 1)}`}>다음</Link></Button>
       </div>
 
@@ -63,13 +57,12 @@ export default async function AdminActivityPage({
         {notifications.length === 0 && <EmptyRow>이 날 만든 알림이 없어요.</EmptyRow>}
         <Paged key={date}>{notifications.map((n, i) => (
           <div key={i} className={ROW}>
-            <p className="font-bold text-foreground">
-              {n.name} <span className="font-normal text-foreground/50">ID {n.userId}</span>
+            <p className={HEAD}>
+              <b className="min-w-0 truncate">{n.name} ({n.userId})</b>
+              {/* 만든 시각은 늘 자정이라 뺐다. 읽은 시각만 보여 준다. */}
+              <span className={SUB}>{n.readAt ? `${time(n.readAt)} 읽음` : "읽지 않음"}</span>
             </p>
             <p className="break-words text-foreground/80">{n.body}</p>
-            <p className="text-xs text-foreground/50">
-              {time(n.createdAt)} · {n.readAt ? `읽음 ${time(n.readAt)}` : "안 읽음"}
-            </p>
           </div>
         ))}</Paged>
       </CommunitySection>
@@ -78,11 +71,11 @@ export default async function AdminActivityPage({
         {prayerLogs.length === 0 && <EmptyRow>이 날 기도 기록이 없어요.</EmptyRow>}
         <Paged key={date}>{prayerLogs.map((p, i) => (
           <div key={i} className={ROW}>
-            <p className="text-foreground">
-              <b>{p.byName}</b> → <b>{p.forName}</b>
-            </p>
-            <p className="text-xs text-foreground/50">
-              {time(p.createdAt)} · ID {p.byUserId} → {p.forUserId}
+            <p className={HEAD}>
+              <span className="min-w-0 truncate">
+                <b>{p.byName}</b> → <b>{p.forName}</b>
+              </span>
+              <span className={SUB}>{time(p.createdAt)}</span>
             </p>
           </div>
         ))}</Paged>
@@ -92,11 +85,15 @@ export default async function AdminActivityPage({
         {sharings.length === 0 && <EmptyRow>이 날 올라온 나눔이 없어요.</EmptyRow>}
         <Paged key={date}>{sharings.map((s) => (
           <div key={s.id} className={ROW}>
-            <p className="font-bold text-foreground">
-              {s.name} <span className="font-normal text-foreground/50">ID {s.authorId}</span>
-            </p>
-            <p className="text-xs text-foreground/50">
-              {time(s.createdAt)} · {TYPE_LABEL[s.type]} · {s.communityNames ?? "공동체 없음"}
+            <p className={HEAD}>
+              <span className="min-w-0 truncate">
+                <b>{s.name} ({s.authorId})</b>{" "}
+                <span className={SUB}>
+                  {TYPE_LABEL[s.type]}
+                  {s.type !== "prayer" && s.communityNames && ` · ${s.communityNames}`}
+                </span>
+              </span>
+              <span className={SUB}>{time(s.createdAt)}</span>
             </p>
             <p className="mt-1 line-clamp-4 whitespace-pre-wrap break-words text-foreground/80">{s.body}</p>
           </div>
