@@ -3,9 +3,26 @@
 import { useEffect, useState } from "react";
 
 import { cn } from "@/lib/utils";
-import { currentSubscription, needsHomeScreen, pushSupported, registerSubscription, turnOffPush, urlBase64ToBytes } from "./push-client";
+import {
+  currentSubscription, isAndroid, needsHomeScreen, pushSupported, PushStepError, registerSubscription,
+  runStep, turnOffPush, urlBase64ToBytes, type PushStep,
+} from "./push-client";
 
 type Status = "loading" | "on" | "off" | "unsupported" | "install" | "denied";
+
+const STEP_MESSAGE: Record<PushStep, string> = {
+  permission: "알림 허용 창이 뜨지 않았어요. 휴대폰 설정에서 이 브라우저의 알림을 허용한 뒤 다시 시도해 주세요.",
+  key: "서버에 연결하지 못했어요. 잠시 후 다시 시도해 주세요.",
+  worker: "알림 준비에 실패했어요. 앱을 닫았다 다시 열어 주세요.",
+  subscribe: "이 기기를 알림 서버에 연결하지 못했어요. VPN이나 광고 차단을 끄고 다시 시도해 주세요.",
+  register: "서버에 연결하지 못했어요. 잠시 후 다시 시도해 주세요.",
+};
+
+/** 끝의 코드는 사용자가 화면을 캡처해 보냈을 때 막힌 단계를 알기 위한 것이다. */
+function turnOnFailure(error: unknown): string {
+  if (!(error instanceof PushStepError)) return "알림을 켜지 못했어요. 잠시 후 다시 시도해 주세요.";
+  return `${STEP_MESSAGE[error.step]} (코드: ${error.step}${error.timedOut ? " · 시간 초과" : ""})`;
+}
 
 export function PushSettings() {
   const [status, setStatus] = useState<Status>("loading");
@@ -37,22 +54,28 @@ export function PushSettings() {
     setBusy(true);
     try {
       // iPhone은 사용자의 탭에 직접 연결된 권한 요청만 허용한다.
-      const permission = await Notification.requestPermission();
+      // 권한 창은 사용자가 읽고 고르는 시간이 있어 넉넉히 기다린다.
+      const permission = await runStep("permission", 60_000, () => Notification.requestPermission());
       if (permission !== "granted") {
         setStatus(permission === "denied" ? "denied" : "off");
         return;
       }
-      const keyResponse = await fetch("/api/v1/notifications/push-key", { credentials: "include" });
-      if (!keyResponse.ok) throw new Error("key");
-      const { publicKey } = await keyResponse.json() as { publicKey: string };
-      await navigator.serviceWorker.register("/sw.js", { scope: "/" });
-      const ready = await navigator.serviceWorker.ready;
-      const subscription = await ready.pushManager.getSubscription()
-        ?? await ready.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: urlBase64ToBytes(publicKey) });
-      await registerSubscription(subscription);
+      const publicKey = await runStep("key", 10_000, async () => {
+        const res = await fetch("/api/v1/notifications/push-key", { credentials: "include" });
+        if (!res.ok) throw new Error("key");
+        return (await res.json() as { publicKey: string }).publicKey;
+      });
+      const ready = await runStep("worker", 10_000, async () => {
+        await navigator.serviceWorker.register("/sw.js", { scope: "/" });
+        return navigator.serviceWorker.ready;
+      });
+      const subscription = await runStep("subscribe", 10_000, async () =>
+        await ready.pushManager.getSubscription()
+          ?? await ready.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: urlBase64ToBytes(publicKey) }));
+      await runStep("register", 10_000, () => registerSubscription(subscription));
       setStatus("on");
-    } catch {
-      setError("알림을 켜지 못했어요. 잠시 후 다시 시도해 주세요.");
+    } catch (error) {
+      setError(turnOnFailure(error));
       setStatus("off");
     } finally {
       setBusy(false);
@@ -102,7 +125,13 @@ export function PushSettings() {
       </button>
       {status === "install" && <p className="mt-3 text-sm text-foreground/70">iPhone Safari의 공유 버튼에서 ‘홈 화면에 추가’한 뒤, 홈 화면 아이콘으로 열어 주세요.</p>}
       {status === "unsupported" && <p className="mt-3 text-sm text-foreground/70">이 브라우저에서는 휴대폰 알림을 사용할 수 없어요.</p>}
-      {status === "denied" && <p className="mt-3 text-sm text-foreground/70">iPhone 설정 → 알림 → 만나에서 알림을 허용해 주세요.</p>}
+      {status === "denied" && (
+        <p className="mt-3 text-sm text-foreground/70">
+          {isAndroid()
+            ? "휴대폰 설정 → 애플리케이션 → 사용 중인 브라우저(Chrome · 삼성 인터넷) → 알림을 켜고, 브라우저의 사이트 설정에서 만나 알림을 허용해 주세요."
+            : "iPhone 설정 → 알림 → 만나에서 알림을 허용해 주세요."}
+        </p>
+      )}
       {error && <p role="alert" className="mt-3 text-sm text-destructive">{error}</p>}
     </div>
   );
