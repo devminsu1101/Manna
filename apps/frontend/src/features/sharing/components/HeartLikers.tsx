@@ -39,7 +39,7 @@ export function HeartLikers({ sharingId, communityId, count }: { sharingId: numb
           {count}
         </button>
       </SheetTrigger>
-      <SheetContent side="bottom" aria-describedby={undefined} className="mx-auto max-h-[85dvh] max-w-lg rounded-t-2xl">
+      <SheetContent side="bottom" aria-describedby={undefined} className="mx-auto max-h-[85dvh] min-h-[40dvh] max-w-lg rounded-t-2xl">
         <SheetHeader className="shrink-0 pr-12">
           {/* 제목은 아이콘과 숫자뿐이다. 스크린리더용 이름만 따로 준다. */}
           <SheetTitle aria-label={`하트 누른 사람 ${likers?.length ?? count}명`} className="flex items-center gap-1">
