@@ -16,7 +16,7 @@ export default async function RootPage() {
   if (isInviteCode(pendingInvite)) redirect(`/invite/${pendingInvite}`);
 
   const me = await getMe();
-  if (!me) redirect("/bible");
+  if (!me) redirect("/landing");
 
   return (
     <div data-tone="love" className="contents">

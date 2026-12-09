@@ -4,6 +4,7 @@ import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 
 import { AppShell } from "@/components/AppShell";
+import { Button } from "@/components/ui/button";
 import { getInvite } from "@/features/community/api";
 import { JoinButton } from "@/features/community/components/JoinButton";
 import { isInviteCode } from "@/features/community/invite";
@@ -62,6 +63,10 @@ export default async function InvitePage({ params }: PageProps) {
       ) : (
         <JoinButton code={code} />
       )}
+      {/* 처음 듣는 조원을 위한 길. 소개 페이지는 이 초대 화면으로 되돌아오는 버튼을 보여 준다. */}
+      <Button asChild variant="outline" size="block" className="mt-3 max-w-sm bg-background">
+        <Link href={`/landing?invite=${code}`}>만나 서비스 소개</Link>
+      </Button>
     </AppShell>
   );
 }
