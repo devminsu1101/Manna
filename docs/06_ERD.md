@@ -93,6 +93,7 @@ erDiagram
         string type "daily|scripture|prayer"
         string visibility "public|anonymous"
         text body
+        string photo_urls "TEXT 배열 · 사진 주소 0~5개, 보이는 순서"
         int book_id FK "scripture만"
         int chapter_num
         int verse_start
@@ -149,7 +150,7 @@ erDiagram
 | `user_identities` | 소셜 로그인 | `UNIQUE(provider, provider_uid)`. 한 user가 여러 provider 연결 |
 | `communities` | 공동체 | `created_by → users`, `UNIQUE(invite_code)` |
 | `community_members` | 소속 | `UNIQUE(community_id, user_id)`, role leader/member, status pending/active |
-| `sharings` | 나눔 | type/visibility CHECK, 성경참조 전부-또는-전무 CHECK, 절 범위 CHECK |
+| `sharings` | 나눔 | type/visibility CHECK, 성경참조 전부-또는-전무 CHECK, 절 범위 CHECK, 사진 5장 이하 CHECK(`sharings_photo_count`, 2026-12-07) |
 | `sharing_communities` | 나눔↔공동체 (다대다) | 복합 PK |
 | `prayer_logs` | "기도했어요" | `UNIQUE(prayed_for, pray_by, prayed_on)`, 자기참조 금지 |
 | `prayer_partners` | 기도마니또 | `UNIQUE(community_id, week_start, user_id)`, 자기참조 금지 |

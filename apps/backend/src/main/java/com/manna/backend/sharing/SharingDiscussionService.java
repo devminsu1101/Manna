@@ -178,6 +178,17 @@ public class SharingDiscussionService {
         }
         return reactions(me, sharing, room);
     }
+    /** 하트를 누른 사람을 누른 순서로 돌려준다. 하트를 누를 수 있는 사람(그 방의 active 멤버)만 본다. */
+    @Transactional(readOnly = true)
+    public List<SharingService.Author> reactors(int me, int sharing, int room) {
+        requireAccess(me, sharing, room);
+        // ponytail: 페이징 없음. 방 인원이 상한이다. 방이 수백 명이 되면 커서를 붙인다.
+        return jdbc.query("""
+            SELECT u.id, u.name, u.profile_image_url FROM sharing_reactions r JOIN users u ON u.id = r.user_id
+            WHERE r.sharing_id = ? AND r.community_id = ? ORDER BY r.created_at, u.id
+            """, (rs, row) -> new SharingService.Author(rs.getInt("id"), rs.getString("name"), rs.getString("profile_image_url")),
+            sharing, room);
+    }
     private List<Reaction> reactions(int me, int sharing, int room) {
         Map<String, Reaction> found = new HashMap<>();
         jdbc.query("""

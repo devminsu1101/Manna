@@ -381,6 +381,21 @@ class SharingApiTests {
     @Autowired jakarta.persistence.EntityManager entities;
 
     @Test
+    void 하트_누른_사람은_그_방_멤버에게만_보인다() throws Exception {
+        User a = user("a"), b = user("b");
+        user("c");
+        Community room = room("A방", a, b);
+        int id = shareTo("a", "나눔", room);
+        react("b", id, room.getId(), "heart");
+        mvc.perform(get("/api/v1/sharings/" + id + "/reactions").param("communityId", "" + room.getId()).with(as("a")))
+            .andExpect(jsonPath("$.length()").value(1))
+            .andExpect(jsonPath("$[0].userId").value(b.getId()))
+            .andExpect(jsonPath("$[0].name").value("b"));
+        mvc.perform(get("/api/v1/sharings/" + id + "/reactions").param("communityId", "" + room.getId()).with(as("c")))
+            .andExpect(status().isNotFound());
+    }
+
+    @Test
     void 댓글은_최신50건을_오래된순으로_보여주고_이전페이지와_겹치지_않는다() throws Exception {
         User a = user("a"); Community room = room("A방", a);
         int id = shareTo("a", "나눔", room);

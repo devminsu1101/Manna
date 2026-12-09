@@ -12,6 +12,7 @@
 | `DELETE /sharings/{id}/comments/{commentId}?communityId=…` | 본인만 삭제, 204. 다른 사람 댓글 403, 이미 없으면 204. 답글이 달린 원 댓글은 행을 남기고 `deleted=true`로 바꾼다 |
 | `PUT /sharings/{id}/reaction?communityId=…` | `{key: heart}`. 하트를 선택하고 반응 배열 반환. 같은 요청 재시도는 멱등 |
 | `DELETE /sharings/{id}/reaction?communityId=…` | 내 반응 취소 후 반응 배열 반환 |
+| `GET /sharings/{id}/reactions?communityId=…` | 하트를 누른 사람 배열 `[{userId,name,profileImageUrl}]`. 누른 순서(오래된 순), 페이징 없음 (2026-12-09) |
 
 댓글 객체: `id`, `parentId`, `author {userId,name,profileImageUrl}`, `replyToName`, `body`, `createdAt`(KST), `mine`, `edited`, `deleted`. 반응 객체: `key`, `count`, `mine`.
 
@@ -97,6 +98,7 @@
 | GET | `/admin/communities/{id}` | `{ id, name, color, members[{ userId, name, profileImageUrl, role, status }], sharings[{ id, type, authorName, body, createdAt }] }` |
 | GET | `/admin/users` | 전체 사용자 `[{ id, name, profileImageUrl, communities[], latestRequest, createdAt }]`, 가입 최신순 |
 | GET | `/admin/users/{id}` | `{ user, communities[], requests[{ id, body, visibility, createdAt }] }` — **익명 기도제목도 준다** |
+| GET | `/admin/activity?date=YYYY-MM-DD` | KST 하루치 활동 `{ date, notifications[{ userId, name, createdAt, readAt, body }], prayerLogs[{ forUserId, forName, byUserId, byName, createdAt }], sharings[{ id, authorId, name, type, communityNames, body, createdAt }] }`. `date`를 생략하면 오늘(KST). `notifications`는 기도 소식(`prayed_for_you`)만이다. `prayerLogs`는 **누가 누구를 위해 기도했는지도 준다**(사용자에게는 익명). `sharings`는 기도제목을 포함하며 `communityNames`는 공동체 이름을 쉼표로 이은 문자열, 기도제목은 `null` (2026-12-07) |
 | POST | `/admin/notifications/test` | `{ userId, message }` → 해당 사용자 한 명의 앱 안 알림과 푸시 발송 작업. 활성 구독이 없으면 `409`, 성공은 `202 { notificationId, subscriptionCount }` |
 
 - 기존 API의 권한 확인은 건드리지 않고 따로 둔다 — 기존 응답은 "나" 기준(내 역할 · 오늘 기도했는지)이라 관리자에게 맞지 않는다.
@@ -528,8 +530,8 @@ URL이 배포마다 동일하므로 `immutable`이면 이미 읽은 클라이언
 `204`. 호출할 수 있는 사람은 **리더**이거나 **자기 자신**뿐이고, 그 외에는 `403`.
 
 ⚠️ **마지막 리더는 나갈 수 없다 — `409`.** 리더가 없는 방에는 승인할 사람이 없어 아무도 새로
-들어오지 못한다. MVP에 리더 위임이 없으므로(D-1707) 방이 영구히 잠긴다.
-리더가 방을 떠나는 길은 아래 삭제뿐이다(D-3621).
+들어오지 못한다. 리더가 방을 떠나려면 먼저 리더를 넘기거나(`POST /communities/{id}/leader`, D-3626)
+아래 삭제를 쓴다(D-3621).
 
 강퇴되거나 나간 사람이 그 방에 올린 나눔은 **남는다**. 다시 들어오려면 초대 링크로 신청하고 승인을 받는다.
 
@@ -780,9 +782,9 @@ SELECT count(*) FROM prayer_logs
 }
 ```
 
-`visibility`는 마이페이지가 공개/비공개 **태그**로만 쓴다(D-3609). 비공개 작성이 막혀 있어(D-3403) 당분간 모두 `public`.
+`visibility`는 이력 화면이 공개/비공개 **태그**로만 쓴다(D-3609). 비공개 작성이 막혀 있어(D-3403) 당분간 모두 `public`.
 
-최신순. 이력 화면(마이페이지, D-3609 — 옛 `/prayer/requests`)이 `createdAt` 앞 10자를 날짜로 쓴다 —
+최신순. 이력 화면(`/prayer/requests` — 한때 마이페이지로 합쳤다가(D-3609) 2026-12-07 되돌렸다)이 `createdAt` 앞 10자를 날짜로 쓴다 —
 `+09:00`이라 그대로 KST 날짜다. 공동체는 없다(D-3401).
 
 #### POST /pray/requests/me — 기도제목 업데이트

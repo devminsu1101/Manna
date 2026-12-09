@@ -7,6 +7,7 @@ import { useRouter } from "next/navigation";
 import { Button } from "@/components/ui/button";
 import { apiFetch } from "@/lib/api";
 import type { SharingComment, SharingDiscussion as Discussion, SharingReaction } from "../types";
+import { HeartLikers } from "./HeartLikers";
 
 
 
@@ -138,14 +139,17 @@ export function SharingDiscussion({ id, communityId, initial }: { id: number; co
   return (
     <section id="comments" aria-label="나눔 하트와 댓글" className="mx-4 scroll-mt-24 border-t border-border/60 py-5">
       <div className="mb-3 flex items-center gap-3 text-xs text-foreground/60">
-      <button type="button" disabled={busy} aria-pressed={data.reactions[0].mine}
-        aria-label={`하트 ${data.reactions[0].count}개, ${data.reactions[0].mine ? "취소" : "남기기"}`}
-        onClick={() => react(data.reactions[0])}
-        className={`inline-flex min-h-11 min-w-11 items-center gap-1 rounded-md focus-visible:outline-2 focus-visible:outline-ring disabled:opacity-50 ${data.reactions[0].mine ? "text-rose-500" : "text-foreground/60"}`}>
-        <Heart className="size-4" fill={data.reactions[0].mine ? "currentColor" : "none"} aria-hidden="true" />
-        <span>{data.reactions[0].count}</span>
-      </button>
-      <span className="inline-flex min-h-11 min-w-11 items-center gap-1" aria-label={`댓글 ${data.commentCount}개`}>
+      {/* 아이콘은 하트를 남기고, 숫자는 누른 사람을 연다. */}
+      <span className={`inline-flex min-h-11 min-w-11 items-center gap-2 ${data.reactions[0].mine ? "text-rose-500" : "text-foreground/60"}`}>
+        <button type="button" disabled={busy} aria-pressed={data.reactions[0].mine}
+          aria-label={`하트 ${data.reactions[0].count}개, ${data.reactions[0].mine ? "취소" : "남기기"}`}
+          onClick={() => react(data.reactions[0])}
+          className="-ml-2 inline-flex min-h-11 items-center rounded-md pl-2 focus-visible:outline-2 focus-visible:outline-ring disabled:opacity-50">
+          <Heart className="size-4" fill={data.reactions[0].mine ? "currentColor" : "none"} aria-hidden="true" />
+        </button>
+        <HeartLikers sharingId={id} communityId={communityId} count={data.reactions[0].count} />
+      </span>
+      <span className="inline-flex min-h-11 min-w-11 items-center gap-2" aria-label={`댓글 ${data.commentCount}개`}>
         <MessageCircle className="size-4" aria-hidden="true" />
         {data.commentCount}
       </span>

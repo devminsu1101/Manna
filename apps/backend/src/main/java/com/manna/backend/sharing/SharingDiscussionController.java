@@ -46,6 +46,11 @@ public class SharingDiscussionController {
             @RequestParam int communityId, @PathVariable int commentId) {
         service.delete(currentUser.id(principal), id, communityId, commentId);
     }
+    @GetMapping("/reactions")
+    public List<SharingService.Author> reactors(@AuthenticationPrincipal OidcUser principal,
+            @PathVariable int id, @RequestParam int communityId) {
+        return service.reactors(currentUser.id(principal), id, communityId);
+    }
     @PutMapping("/reaction")
     public List<SharingDiscussionService.Reaction> react(@AuthenticationPrincipal OidcUser principal,
             @PathVariable int id, @RequestParam int communityId, @Valid @RequestBody ReactionRequest req) {
