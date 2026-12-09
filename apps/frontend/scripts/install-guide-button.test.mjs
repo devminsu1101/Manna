@@ -34,3 +34,16 @@ test("hides the entire row in standalone, keeps manual help in browsers", () => 
     if (!hidden) assert.equal(result.type, "button");
   }
 });
+
+test("kakao in-app guide opens before login and ignores the installed mark", () => {
+  const window = { matchMedia: () => ({ matches: false }), location: { search: "" } };
+  const guide = load("features/install/install-guide.ts", {}, window, {});
+  for (const path of ["/login", "/landing", "/bible"]) {
+    assert.equal(guide.isInstallGuideRoute(path, true), true);
+    assert.equal(guide.isInstallGuideRoute(path), false);
+  }
+  assert.equal(guide.isInstallGuideRoute("/sharings/new", true), false);
+  // load()의 localStorage는 ‘이미 설치했어요’ 상태다.
+  assert.equal(guide.mayAutoOpen(true), true);
+  assert.equal(guide.mayAutoOpen(), false);
+});
