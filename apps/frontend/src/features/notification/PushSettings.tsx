@@ -21,7 +21,9 @@ const STEP_MESSAGE: Record<PushStep, string> = {
 /** 끝의 코드는 사용자가 화면을 캡처해 보냈을 때 막힌 단계를 알기 위한 것이다. */
 function turnOnFailure(error: unknown): string {
   if (!(error instanceof PushStepError)) return "알림을 켜지 못했어요. 잠시 후 다시 시도해 주세요.";
-  return `${STEP_MESSAGE[error.step]} (코드: ${error.step}${error.timedOut ? " · 시간 초과" : ""})`;
+  // 권한 상태와 브라우저까지 찍어야 캡처 한 장으로 어느 층(사이트 권한·브라우저)에서 막혔는지 알 수 있다.
+  const browser = /SamsungBrowser/.test(navigator.userAgent) ? "samsung" : /Chrome/.test(navigator.userAgent) ? "chrome" : "other";
+  return `${STEP_MESSAGE[error.step]} (코드: ${error.step}${error.timedOut ? " · 시간 초과" : ""} · ${Notification.permission} · ${browser})`;
 }
 
 export function PushSettings() {
