@@ -91,7 +91,7 @@ export default async function LandingPage({ searchParams }: { searchParams: Prom
 
   return (
     <AppShell className="bg-background px-6 py-6">
-      <div className="mx-auto flex max-w-sm flex-col gap-16 pb-10">
+      <div className="mx-auto flex max-w-sm flex-col gap-16 pb-10"> 
         <Link href={start.href} className="self-end text-sm text-foreground/60 underline underline-offset-4">
           {start.href === "/login" ? "로그인" : "돌아가기"}
         </Link>
