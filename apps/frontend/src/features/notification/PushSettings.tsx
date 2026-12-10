@@ -28,6 +28,8 @@ export function PushSettings() {
   const [status, setStatus] = useState<Status>("loading");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  // 권한 창을 기다리는 동안은 문구를 달리해, 캡처만으로 권한 단계에서 멈춘 것을 알 수 있게 한다.
+  const [asking, setAsking] = useState(false);
 
   useEffect(() => {
     let alive = true;
@@ -54,8 +56,10 @@ export function PushSettings() {
     setBusy(true);
     try {
       // iPhone은 사용자의 탭에 직접 연결된 권한 요청만 허용한다.
-      // 권한 창은 사용자가 읽고 고르는 시간이 있어 넉넉히 기다린다.
-      const permission = await runStep("permission", 60_000, () => Notification.requestPermission());
+      // 이미 허용된 기기는 바로 넘어가고, 창이 뜬 기기는 15초 안에 고르지 못해도 다시 누르면 된다.
+      setAsking(true);
+      const permission = await runStep("permission", 15_000, () => Notification.requestPermission())
+        .finally(() => setAsking(false));
       if (permission !== "granted") {
         setStatus(permission === "denied" ? "denied" : "off");
         return;
@@ -111,7 +115,7 @@ export function PushSettings() {
       >
         <span>
           <span className="block text-sm font-medium text-foreground">이 기기에서 알림 받기</span>
-          {(busy || status === "loading") && <span className="text-xs text-foreground/60">{busy ? "처리 중…" : "확인 중…"}</span>}
+          {(busy || status === "loading") && <span className="text-xs text-foreground/60">{asking ? "알림 허용 창을 기다리는 중…" : busy ? "처리 중…" : "확인 중…"}</span>}
         </span>
         <span
           aria-hidden
