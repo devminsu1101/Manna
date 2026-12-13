@@ -116,11 +116,12 @@ export function ReadingJoinSheet({ open, onOpenChange, slug, title, joined, remi
   return (
     <Sheet open={open} onOpenChange={(next) => { if (!next) setConfirmLeave(false); onOpenChange(next); }}>
       <SheetContent side="bottom" className="max-h-[90dvh] gap-0 overflow-y-auto rounded-t-3xl px-5 pt-6 pb-[max(1.5rem,env(safe-area-inset-bottom))] sm:mx-auto sm:max-w-md">
+        {/* 닫기(X)가 사진 위에 겹치지 않게 X의 줄을 비우고 그 아래에서 사진을 시작한다. */}
         {intro && (
           <Image src={intro.cover.src} alt="" width={640} height={360}
-            className={cn("mb-4 w-full rounded-2xl bg-tone-surface", intro.cover.photo ? "aspect-video object-cover" : "h-32 object-contain p-4")} />
+            className={cn("mt-8 mb-4 w-full rounded-2xl bg-tone-surface", intro.cover.photo ? "aspect-video object-cover" : "h-32 object-contain p-4")} />
         )}
-        <SheetHeader className="p-0 pr-8">
+        <SheetHeader className={cn("p-0", !intro && "pr-8")}>
           <SheetTitle className="text-lg font-bold">{joined ? "챌린지 설정" : intro ? title : `${title} 참여하기`}</SheetTitle>
           <SheetDescription>
             {joined ? "알림을 받을 시각을 바꿀 수 있어요."

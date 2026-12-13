@@ -23,7 +23,7 @@ const SWIPE_DISTANCE = 64;
 /** 화면 왼쪽 끝에서 시작한 손짓은 iOS의 뒤로 가기라 건드리지 않는다. */
 const EDGE_GUARD = 24;
 /** 칼럼 하나가 채워지는 간격(ms). */
-const FILL_STEP = 320;
+const FILL_STEP = 520;
 
 type Props = {
   plan: { slug: string; title: string; startsOn: string };
@@ -164,12 +164,13 @@ export function ReadingDayView({
       const next = (await res.json()) as ReadingProgress;
       setProgress(next);
       setCompleted(true);
-      // ①부터 차례로 채운 뒤 결과를 띄운다. 움직임을 줄이도록 설정한 기기에서는 한 번에 채운다.
-      const step = window.matchMedia("(prefers-reduced-motion: reduce)").matches ? 0 : FILL_STEP;
+      // ①부터 차례로 채운 뒤 결과를 띄운다: ① → 선 → ② → 선 → ③ → 선 → ④.
+      // '움직임 줄이기'를 켠 기기에서도 차례는 지킨다 — 한 번에 채우면 네 칸이 동시에 출발해 차례가 안 보인다.
+      // 화면을 가로지르는 큰 움직임이 아니라 색이 차는 정도라 줄일 것이 없다.
       for (let count = 1; count <= trackCount; count++) {
-        window.setTimeout(() => setFilled(count), step * count);
+        window.setTimeout(() => setFilled(count), FILL_STEP * (count - 1) + 150);
       }
-      window.setTimeout(() => setResultOpen(true), step * trackCount + 450);
+      window.setTimeout(() => setResultOpen(true), FILL_STEP * trackCount + 400);
     } catch {
       setError("기록하지 못했어요. 잠시 후 다시 눌러 주세요.");
     } finally {
@@ -290,7 +291,9 @@ export function ReadingDayView({
                   onClick={() => scrollToTrack(number)}
                   aria-label={`${number}번째 부분으로 이동${done ? " (읽음)" : ""}`}
                   className={cn(
-                    "flex size-10 shrink-0 items-center justify-center rounded-full border-2 text-sm font-bold transition-all duration-300 focus-visible:outline-2 focus-visible:outline-ring",
+                    "flex size-10 shrink-0 items-center justify-center rounded-full border-2 text-sm font-bold transition-all duration-200 focus-visible:outline-2 focus-visible:outline-ring",
+                    // 앞의 선이 다 찬 다음에 동그라미가 찬다. ①은 앞에 선이 없어 바로 찬다.
+                    done && index > 0 && "delay-300",
                     done ? "scale-110 border-tone bg-tone text-foreground"
                       : passed ? "border-tone bg-tone/20 text-foreground"
                         : "border-border bg-background text-foreground/40",

@@ -29,6 +29,8 @@ export default async function BibleHubPage() {
   const plans = await listReadingPlans();
   // 칸 진행도는 읽는 날과 읽은 날의 날짜가 필요하다. 목록에는 날 수만 있어 읽기표마다 한 번 더 받는다.
   const details = await Promise.all((plans ?? []).map((plan) => (plan.me?.joined ? getReadingPlan(plan.slug) : null)));
+  const items = (plans ?? []).map((plan, index) => ({ plan, detail: details[index] }))
+    .sort((left, right) => Number(Boolean(right.plan.me?.joined)) - Number(Boolean(left.plan.me?.joined)));
   const today = kstToday();
 
   return (
@@ -68,9 +70,10 @@ export default async function BibleHubPage() {
           <NewChallengeButton />
         </div>
         <div className="flex flex-col gap-3">
-          {plans?.map((plan, index) => (
+          {/* 참여한 챌린지가 먼저 온다. 구분은 글이 아니라 카드 모양이 한다(ReadingPlanCard). */}
+          {items.map(({ plan, detail }) => (
             <ReadingPlanCard key={plan.slug} plan={plan} today={today}
-              days={details[index]?.days ?? []} completedDates={details[index]?.completedDates ?? []} />
+              days={detail?.days ?? []} completedDates={detail?.completedDates ?? []} />
           ))}
           {plans === null && (
             <p className="rounded-2xl border border-border p-5 text-sm text-foreground/60">
