@@ -8,7 +8,8 @@
     "start": "next start",
     "lint": "eslint",
     "bible:build": "node scripts/build-bible.mjs",
-    "bible:sql": "node scripts/build-bible-sql.mjs"
+    "bible:sql": "node scripts/build-bible-sql.mjs",
+    "reading:build": "node scripts/build-reading-plans.mjs"
   },
   "dependencies": {
     "@vercel/blob": "^2.8.2",

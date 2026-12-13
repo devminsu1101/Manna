@@ -1,5 +1,24 @@
 # API 명세서
 
+## 성경읽기 챌린지 Reading (2026-12-14)
+
+날짜는 모두 KST `YYYY-MM-DD`다. **GET은 로그인 없이 열려 있고** 그때 `me`는 `null`, `readers`는 빈 배열이다. 쓰기는 로그인과 CSRF 토큰이 필요하다.
+
+| 메서드 · 경로 | 설명 |
+|---|---|
+| `GET /api/v1/reading/plans` | 읽기표 목록. `{ plans: [{ slug, title, description, guideUrl, startsOn, endsOn, totalDays, me }] }` |
+| `GET /api/v1/reading/plans/{slug}` | 읽기표 하나. 위 항목(단 `totalDays` 대신) + `tracks: [{ track, title, rangeLabel }]`, `days: [날짜]`(읽는 날 전체), `completedDates: [날짜]` |
+| `GET /api/v1/reading/plans/{slug}/days/{date}` | 그날 분량. `{ date, tracks: [{ track, passages: [{ book, startChapter, startVerse, endChapter, endVerse }] }], completed, readers: [{ userId, name, profileImageUrl, completed }] }`. 읽는 날이 아니면 404 |
+| `PUT /api/v1/reading/plans/{slug}/participation` | 참여 또는 알림 시각 변경(멱등). 본문 `{ remindAt: "HH:mm" \| null }` — 30분 단위가 아니면 400. 응답은 `me` |
+| `DELETE /api/v1/reading/plans/{slug}/participation` | 그만두기. 204. 완료 기록은 남는다 |
+| `PUT /api/v1/reading/plans/{slug}/days/{date}/completion` | 다 읽었어요(멱등). 참여하지 않았으면 403, 앞날이면 400, 읽는 날이 아니면 404. 응답은 진행도 |
+| `DELETE /api/v1/reading/plans/{slug}/days/{date}/completion` | 완료 취소. 응답은 진행도 |
+
+- `me`: `{ joined, remindAt, progress }`. `progress`: `{ completedDays, dueDays, totalDays }` — `dueDays`는 오늘까지 읽었어야 하는 날 수라 `dueDays - completedDays`가 밀린 날 수다.
+- `passages`의 `book`은 `GET /api/v1/bible/{book}/{chapter}`와 같은 권 코드다. `startVerse`가 `null`이면 장의 처음부터, `endVerse`가 `null`이면 장의 끝까지다.
+- `readers`는 나와 active로 같은 공동체에 있는 참여자(나 제외)이고 읽은 사람이 먼저 온다.
+- 알림: 참여자가 정한 시각이 지나면 읽는 날에 한 번 `notifications(type='reading_reminder', link_path='/bible/reading/{slug}/{date}')`를 만들고 푸시한다. 그날 이미 읽었으면 보내지 않는다.
+
 ## 공동체 댓글·반응 (2026-11-27)
 
 모든 경로는 `/api/v1` 아래이며 로그인 필수. `communityId` 쿼리 필수, 해당 글이 연결된 방의 현재 active 멤버만 접근한다. 미가입·가입 대기·탈퇴·다른 방·기도제목은 404. 쓰기는 CSRF 필수.

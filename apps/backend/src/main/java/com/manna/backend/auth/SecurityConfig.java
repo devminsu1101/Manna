@@ -54,6 +54,9 @@ public class SecurityConfig {
                         // 초대 미리보기(방 이름만). 어디 들어가는지 모른 채 로그인을 요구하면 이탈한다(D-1005).
                         .requestMatchers(HttpMethod.GET, "/api/v1/invites/*")
                         .permitAll()
+                        // 읽기표와 그날 분량은 누구나 본다. 참여·완료(PUT/DELETE)만 로그인이 필요하다.
+                        .requestMatchers(HttpMethod.GET, "/api/v1/reading/**")
+                        .permitAll()
                         .requestMatchers("/api/v1/**")
                         .authenticated()
                         // 나머지(OAuth 콜백·Swagger 등)는 공개.

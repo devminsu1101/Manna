@@ -80,6 +80,7 @@ const nextConfig: NextConfig = {
         source: "/api/v1/notifications/:path*",
         destination: `${backend}/api/v1/notifications/:path*`,
       },
+      { source: "/api/v1/reading/:path*", destination: `${backend}/api/v1/reading/:path*` },
       { source: "/api/v1/sharings", destination: `${backend}/api/v1/sharings` },
       {
         source: "/api/v1/sharings/:path*",

@@ -1,5 +1,15 @@
 # ERD (데이터 모델)
 
+## 성경읽기 챌린지 (2026-12-14 추가)
+
+- `reading_plans`: `id`, `slug`(고유, 주소에 쓰임), `title`, `description`, `guide_url`(읽기표를 만든 곳의 안내 페이지, NULL 가능), `starts_on`, `ends_on`.
+- `reading_plan_tracks`: `(plan_id, track)` 기본 키, `title`, `range_label`. 하루에 차례로 읽는 부분(칼럼)의 이름이다.
+- `reading_plan_passages`: `(plan_id, read_on, track, position)` 기본 키, `book`(프론트 성경 데이터의 권 코드), `start_chapter`, `start_verse`, `end_chapter`, `end_verse`. 행이 있는 날짜가 읽는 날이다. 절이 NULL이면 장의 처음·끝이다. 권을 넘는 칸은 `position`으로 나뉜다.
+- `reading_participants`: `(plan_id, user_id)` 기본 키, `remind_at TIME NULL`(KST, NULL이면 알림 없음), `last_reminded_on`(같은 날 두 번 보내지 않기 위한 표시), `joined_at`.
+- `reading_completions`: `(plan_id, user_id, read_on)` 기본 키, `completed_at`. 하루 완료 한 번이 한 행이다. 참여를 그만둬도 지우지 않는다.
+- 읽기표 삭제 시 나머지 넷이, 사용자 삭제 시 참여·완료가 함께 삭제된다. 공동체와는 외래 키로 엮지 않는다 — 누가 보이는지는 조회할 때 `community_members`로 가린다.
+- 운영 적용 SQL: `apps/migrations/2026-12-14_reading_plans.sql` → `2026-12-14_reading_plans_seed.sql`(`npm run reading:build` 생성물, 다시 실행해도 참여·완료는 유지).
+
 ## 공동체 댓글·반응 (2026-11-27 추가)
 
 - `sharing_comments`: ID, 나눔·공동체·작성자, 1,000자 본문, 요청 UUID, 생성 시각. `(sharing_id, community_id, author_id, request_id)` 고유 제약으로 중복 댓글·알림을 방지한다.

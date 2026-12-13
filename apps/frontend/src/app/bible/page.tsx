@@ -1,19 +1,93 @@
+import type { Metadata } from "next";
+import { ChevronRight, Hourglass } from "lucide-react";
 import { cookies } from "next/headers";
-import { redirect } from "next/navigation";
+import Image from "next/image";
+import Link from "next/link";
 
-import { LAST_READ_COOKIE, lastReadPath } from "@/features/bible/last-read";
+import { AppShell } from "@/components/AppShell";
+import { LAST_READ_COOKIE, lastReadLocation } from "@/features/bible/last-read";
+import { MainTopBar } from "@/features/home/MainTopBar";
+import { getReadingPlan, listReadingPlans } from "@/features/reading/api";
+import { NewChallengeButton } from "@/features/reading/components/NewChallengeButton";
+import { kstToday } from "@/features/reading/dates";
+import { ReadingPlanCard } from "@/features/reading/components/ReadingPlanCard";
+
+export const metadata: Metadata = { title: "성경 | 만나" };
 
 /**
- * /bible — 마지막에 읽던 장으로 보낸다. 처음이면 창세기 1장.
+ * /bible — 성경 탭의 대문. 위에 읽을거리(성경 · 준비 중인 요리문답), 그 아래 읽기 챌린지가 온다.
  *
- * 화면이 없는 라우트다. BottomNav의 "성경 읽기"와 홈이 여기를 가리키고, 실제 목적지는
- * 매번 달라진다. 이 한 겹 덕분에 BottomNav가 정적인 href를 갖는 서버 컴포넌트로 남는다.
+ * 원래는 화면 없이 마지막에 읽던 장으로 바로 보냈다. 읽기 챌린지가 생기면서 들어갈 문이
+ * 여럿이 됐고, 그래서 대문을 둔다. 본문 읽기가 한 번 더 눌러야 하는 일이 되지 않게
+ * 맨 위 카드가 마지막에 읽던 장으로 바로 간다.
  *
- * Next 16에서 cookies()는 async다. 반드시 await.
- * 서버 컴포넌트에서 쿠키는 **읽기만** 된다 — 쓰기는 ChapterFeed가 클라이언트에서 한다.
+ * 챌린지 목록은 백엔드에서 온다. 백엔드가 꺼져 있어도 성경은 읽을 수 있어야 하므로
+ * 못 받아 오면 그 구획만 비운다.
  */
-export default async function BibleIndexPage() {
-  const value = (await cookies()).get(LAST_READ_COOKIE)?.value;
-  // lastReadPath가 신뢰 경계다. 조작된 쿠키는 여기서 null이 되어 창세기 1장으로 떨어진다.
-  redirect(lastReadPath(value) ?? "/bible/gn/1");
+export default async function BibleHubPage() {
+  const lastRead = lastReadLocation((await cookies()).get(LAST_READ_COOKIE)?.value);
+  const plans = await listReadingPlans();
+  // 칸 진행도는 읽는 날과 읽은 날의 날짜가 필요하다. 목록에는 날 수만 있어 읽기표마다 한 번 더 받는다.
+  const details = await Promise.all((plans ?? []).map((plan) => (plan.me?.joined ? getReadingPlan(plan.slug) : null)));
+  const today = kstToday();
+
+  return (
+    <AppShell topBar={<MainTopBar icon="/mascot/bible.png" title="성경" />} className="flex flex-col gap-7">
+      {/* 읽을거리 두 가지가 같은 모양으로 나란히 온다. 둘 다 마지막에 읽던 자리로 바로 간다. */}
+      <div className="flex flex-col gap-3">
+        <Link
+          href={lastRead?.path ?? "/bible/gn/1"}
+          className="flex items-center gap-4 rounded-2xl bg-tone-surface p-5 focus-visible:outline-2 focus-visible:outline-ring"
+        >
+          <Image src="/mascot/bible.png" alt="" width={96} height={96} className="size-12 shrink-0 object-contain" />
+          <span className="min-w-0 flex-1">
+            <span className="block text-xs font-medium text-foreground/60">성경</span>
+            <span className="block truncate text-lg font-bold text-foreground">
+              {lastRead ? `${lastRead.bookName} ${lastRead.chapterNum}장` : "창세기 1장"}
+            </span>
+          </span>
+          <ChevronRight aria-hidden className="size-5 shrink-0 text-foreground/40" />
+        </Link>
+
+        {/* 신앙고백 문서들(하이델베르크 요리문답 · 도르트 신조 · 웨스트민스터 신앙고백서 …)은 이 카드 하나로
+            들어간다. 성경 카드처럼 마지막에 읽던 문서와 자리를 보여 주고 그리로 간다. 아이콘은 성경
+            마스코트의 표지만 남색으로 바꾼 것이다. 본문이 아직 없어 지금은 눌리지 않는다. */}
+        <div aria-disabled className="flex items-center gap-4 rounded-2xl bg-tone-surface/60 p-5">
+          <Image src="/mascot/doctrine.png" alt="" width={96} height={96} className="size-12 shrink-0 object-contain opacity-60" />
+          <span className="min-w-0 flex-1">
+            <span className="block text-xs font-medium text-foreground/50">신앙고백과 요리문답</span>
+            <span className="block truncate text-lg font-bold text-foreground/50">하이델베르크 요리문답 1문</span>
+          </span>
+          <SoonBadge />
+        </div>
+      </div>
+
+      <section aria-labelledby="hub-challenge">
+        <div className="mb-2 flex items-center justify-between">
+          <h2 id="hub-challenge" className="text-base font-bold text-foreground">챌린지</h2>
+          <NewChallengeButton />
+        </div>
+        <div className="flex flex-col gap-3">
+          {plans?.map((plan, index) => (
+            <ReadingPlanCard key={plan.slug} plan={plan} today={today}
+              days={details[index]?.days ?? []} completedDates={details[index]?.completedDates ?? []} />
+          ))}
+          {plans === null && (
+            <p className="rounded-2xl border border-border p-5 text-sm text-foreground/60">
+              챌린지를 불러오지 못했어요. 잠시 후 다시 열어 주세요.
+            </p>
+          )}
+        </div>
+      </section>
+    </AppShell>
+  );
+}
+
+/** 아직 없는 기능에 붙인다. 눌리지 않는 이유가 보이게. */
+function SoonBadge() {
+  return (
+    <span className="flex shrink-0 items-center gap-1 rounded-full bg-muted px-2.5 py-1 text-xs font-medium text-foreground/60">
+      <Hourglass aria-hidden className="size-3" /> 준비 중
+    </span>
+  );
 }
