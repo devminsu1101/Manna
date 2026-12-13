@@ -13,13 +13,12 @@ import { ReadingJoinSheet } from "./ReadingJoinSheet";
 import { ReadingProgressBar } from "./ReadingProgressBar";
 
 const CARD = "flex w-full items-center gap-4 rounded-2xl p-4 text-left focus-visible:outline-2 focus-visible:outline-ring";
-// 챌린지 카드는 노란색이다(사용자 결정) — 읽을거리(성경 · 신앙고백, 민트)와 갈라 보이게 한다.
-// 카드 안에서만 tone을 노랑으로 바꿔 진행도 칸도 같은 색으로 찬다.
+// 챌린지 카드도 성경 탭의 색을 그대로 쓴다(사용자 결정 — 노랑으로 바꿨다가 되돌렸다. 카드만 노랗고
+// 들어간 화면은 민트라 어긋났다).
 // 참여한 챌린지는 색이 찬 카드에 화살표, 참여하지 않은 챌린지는 같은 색을 더 연하게 —
 // 위의 성경 카드와 준비 중인 신앙고백 카드의 관계와 같다. 구분을 글로 적지 않는다.
-const WARM = "[--tone:var(--manna-brand)] [--tone-surface:var(--surface-warm)]";
-const JOINED = `${CARD} ${WARM} bg-tone-surface`;
-const OPEN = `${CARD} ${WARM} bg-tone-surface/60`;
+const JOINED = `${CARD} bg-tone-surface`;
+const OPEN = `${CARD} bg-tone-surface/60`;
 
 /**
  * 성경 대문의 챌린지 카드. 대표 사진 · 제목 · (참여했다면) 진행도만 보여 준다.
