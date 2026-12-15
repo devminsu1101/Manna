@@ -1,3 +1,5 @@
+const IS_ANDROID = /Android/.test(self.navigator.userAgent);
+
 self.addEventListener("push", (event) => {
   let payload = { title: "만나", body: "새 알림이 도착했어요", linkPath: "/" };
   try {
@@ -9,8 +11,10 @@ self.addEventListener("push", (event) => {
     && !payload.linkPath.startsWith("//") ? payload.linkPath : "/";
   event.waitUntil(self.registration.showNotification(payload.title || "만나", {
     body: payload.body || "새 알림이 도착했어요",
-    icon: "/icons/icon-192.png",
-    badge: "/icons/icon-192.png",
+    // 갤럭시 알림창에서는 노란 네모가 혼자 튄다. Android만 배경 없는 마스코트를 쓴다.
+    icon: IS_ANDROID ? "/icons/notification-192.png" : "/icons/icon-192.png",
+    // Android 상태바의 작은 아이콘. 시스템이 색을 입히므로 투명 배경에 흰색 한 가지로만 그린 그림이어야 한다.
+    badge: "/icons/badge-96.png",
     data: { linkPath: path },
   }));
 });
@@ -38,8 +42,7 @@ self.addEventListener("notificationclick", (event) => {
     // Android는 브라우저 탭과 홈 화면 앱이 같은 목록에 섞여 나오고, 워커는 둘을 구분할 수 없다.
     // 뒤에 깔린 브라우저 탭을 잡으면 앱이 아니라 그 탭이 움직이거나 아무 일도 일어나지 않는다.
     // 그래서 지금 화면에 보이는 창만 다시 쓰고, 없으면 openWindow에 맡긴다 — 설치된 앱이 있으면 앱으로 열린다.
-    const android = /Android/.test(self.navigator.userAgent);
-    const reusable = android ? windows.filter((client) => client.visibilityState === "visible") : windows;
+    const reusable = IS_ANDROID ? windows.filter((client) => client.visibilityState === "visible") : windows;
     for (const client of reusable) {
       try {
         // 멈춘 창은 navigate가 끝나지 않을 수 있다. 기다리다 openWindow 기회를 놓치지 않게 제한을 둔다.
