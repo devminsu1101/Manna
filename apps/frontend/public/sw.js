@@ -1,4 +1,5 @@
 const IS_ANDROID = /Android/.test(self.navigator.userAgent);
+const IS_SAMSUNG_INTERNET = /SamsungBrowser/.test(self.navigator.userAgent);
 
 self.addEventListener("push", (event) => {
   let payload = { title: "만나", body: "새 알림이 도착했어요", linkPath: "/" };
@@ -14,7 +15,8 @@ self.addEventListener("push", (event) => {
     // 갤럭시 알림창에서는 노란 네모가 혼자 튄다. Android만 배경 없는 마스코트를 쓴다.
     icon: IS_ANDROID ? "/icons/notification-192.png" : "/icons/icon-192.png",
     // Android 상태바의 작은 아이콘. 시스템이 색을 입히므로 투명 배경에 흰색 한 가지로만 그린 그림이어야 한다.
-    badge: "/icons/badge-96.png",
+    // 삼성 인터넷은 단색 그림을 자기 색(보라)으로 칠하고 컬러 그림은 그대로 보여 준다. 그래서 여기만 컬러를 쓴다.
+    badge: IS_SAMSUNG_INTERNET ? "/icons/badge-color-96.png" : "/icons/badge-96.png",
     data: { linkPath: path },
   }));
 });
