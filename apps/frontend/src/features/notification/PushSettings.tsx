@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 
+import { isStandalone } from "@/features/install/install-guide";
 import { cn } from "@/lib/utils";
 import {
   currentSubscription, isAndroid, needsHomeScreen, pushSupported, PushStepError, registerSubscription,
@@ -22,8 +23,14 @@ const STEP_MESSAGE: Record<PushStep, string> = {
 function turnOnFailure(error: unknown): string {
   if (!(error instanceof PushStepError)) return "알림을 켜지 못했어요. 잠시 후 다시 시도해 주세요.";
   // 권한 상태와 브라우저까지 찍어야 캡처 한 장으로 어느 층(사이트 권한·브라우저)에서 막혔는지 알 수 있다.
-  const browser = /SamsungBrowser/.test(navigator.userAgent) ? "samsung" : /Chrome/.test(navigator.userAgent) ? "chrome" : "other";
-  return `${STEP_MESSAGE[error.step]} (코드: ${error.step}${error.timedOut ? " · 시간 초과" : ""} · ${Notification.permission} · ${browser})`;
+  // 버전과 app/tab도 찍는다. 삼성 인터넷으로 설치한 앱에서만 권한 요청이 멈춘다는 제보가 있어
+  // (07_HISTORY 2026-12-16), 같은 갤럭시인데 되는 사람과 안 되는 사람의 차이를 캡처로 가르기 위해서다.
+  const ua = navigator.userAgent;
+  const samsung = ua.match(/SamsungBrowser\/([\d.]+)/);
+  const chrome = ua.match(/Chrome\/(\d+)/);
+  const browser = samsung ? `samsung ${samsung[1]}` : chrome ? `chrome ${chrome[1]}` : "other";
+  const where = isStandalone() ? "app" : "tab";
+  return `${STEP_MESSAGE[error.step]} (코드: ${error.step}${error.timedOut ? " · 시간 초과" : ""} · ${Notification.permission} · ${browser} · ${where})`;
 }
 
 export function PushSettings() {
