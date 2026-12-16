@@ -52,7 +52,8 @@ export function InstallGuideSheet({ open, platform, canPrompt, onClose, onSnooze
   const steps = instructions(platform, canPrompt);
   const samsung = platform === "android-samsung";
   const showPrompt = canPrompt && platform.startsWith("android") && !kakao && !samsung;
-  const href = preview ? undefined : window.location.href;
+  // 서버에서 미리 그릴 때는 window가 없다. 시트가 닫혀 있어도 이 줄은 실행되므로 꼭 확인한다.
+  const href = preview || typeof window === "undefined" ? undefined : window.location.href;
 
   async function copyLink() {
     // 클릭 제스처 안에서 바로 호출해야 iOS가 클립보드를 허용한다.
