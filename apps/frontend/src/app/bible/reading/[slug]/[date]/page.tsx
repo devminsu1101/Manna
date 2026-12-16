@@ -9,8 +9,6 @@ import { loadPassage } from "@/features/reading/passages";
 // Next 16에서 params는 Promise다. 반드시 await 해야 한다.
 type PageProps = { params: Promise<{ slug: string; date: string }> };
 
-const CIRCLED = ["①", "②", "③", "④", "⑤", "⑥"];
-
 export async function generateMetadata({ params }: PageProps): Promise<Metadata> {
   const { slug, date } = await params;
   const plan = await getReadingPlan(slug);
@@ -58,13 +56,18 @@ export default async function ReadingDayPage({ params }: PageProps) {
       completedDates={plan.completedDates}
     >
       {tracks.map(({ track, meta, passages }) => (
-        <section key={track} data-reading-track={track} className="scroll-mt-20 pt-8 first:pt-6">
-          {/* 칼럼 이름과 오늘 분량을 한 줄에 작게 적는다. 바로 아래 장 제목(예: 미가 3장)이 같은 말을
-              크게 되풀이하므로 분량을 큰 제목으로 또 세우지 않는다. */}
-          <h2 className="px-4 text-xs font-semibold text-foreground/60">
-            {CIRCLED[track - 1] ?? track} {meta?.title}
-            <span className="mx-1.5" aria-hidden>·</span>
-            {passages.map((passage) => passage.label).join(" · ")}
+        <section key={track} data-reading-track={track} className="mt-8 scroll-mt-20 border-t border-border pt-6 first:mt-0 first:border-t-0">
+          {/* 칼럼 머리: 아래 진행도와 같은 동그라미 번호 + 칼럼 이름. 작은 한 줄이었을 때는 바로 아래
+              장 제목보다 약해서 칼럼이 바뀌는 자리가 안 보였다. 분량은 장 제목이 크게 되풀이하므로
+              이름 아래에 작게만 둔다. 성경 리더의 sticky 띠는 장을 뜻하므로 칼럼에는 쓰지 않는다. */}
+          <h2 className="flex items-center gap-3 px-4">
+            <span className="flex size-10 shrink-0 items-center justify-center rounded-full border-2 border-tone bg-tone/20 text-sm font-bold text-foreground">
+              {track}
+            </span>
+            <span className="min-w-0">
+              <span className="block text-base font-bold text-foreground">{meta?.title}</span>
+              <span className="block text-xs text-foreground/60">{passages.map((passage) => passage.label).join(" · ")}</span>
+            </span>
           </h2>
           {passages.flatMap((passage) => passage.chapters.map((chapter) => (
             <div key={`${passage.bookName}-${chapter.chapterNum}`}>
