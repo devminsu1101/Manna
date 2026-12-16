@@ -34,13 +34,22 @@ function turnOnFailure(error: unknown): string {
   return `${STEP_MESSAGE[error.step]} (코드: ${error.step}${error.timedOut ? " · 시간 초과" : ""} · ${Notification.permission} · ${browser} · ${where})`;
 }
 
+/**
+ * 최근 갤럭시의 삼성 인터넷은 알림이 기본으로 차단돼 있고, 만나 안에서 풀 길이 없다(바로 차단으로 답하거나
+ * 답 없이 멈춘다). 같은 폰의 Chrome은 된다(07_HISTORY 2026-12-16). 그래서 삼성 인터넷에서 권한이 막히면
+ * 설정 경로 대신 Chrome 재설치를 안내한다.
+ */
+function isSamsungInternet(): boolean {
+  return /SamsungBrowser/.test(navigator.userAgent);
+}
+
 export function PushSettings() {
   const [status, setStatus] = useState<Status>("loading");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   // 권한 창을 기다리는 동안은 문구를 달리해, 캡처만으로 권한 단계에서 멈춘 것을 알 수 있게 한다.
   const [asking, setAsking] = useState(false);
-  // 최근 갤럭시에서 삼성 인터넷으로 설치한 앱은 권한 요청이 답 없이 멈춘다. 그때만 Chrome 재설치를 안내한다.
+  // 삼성 인터넷에서 권한이 막혔을 때만 Chrome 재설치를 안내한다(isSamsungInternet 주석).
   const [needsChrome, setNeedsChrome] = useState(false);
 
   useEffect(() => {
@@ -48,7 +57,10 @@ export function PushSettings() {
     async function check() {
       if (needsHomeScreen()) return setStatus("install");
       if (!pushSupported()) return setStatus("unsupported");
-      if (Notification.permission === "denied") return setStatus("denied");
+      if (Notification.permission === "denied") {
+        setNeedsChrome(isSamsungInternet());
+        return setStatus("denied");
+      }
       try {
         const subscription = await currentSubscription();
         if (alive) setStatus(subscription ? "on" : "off");
@@ -74,6 +86,7 @@ export function PushSettings() {
       const permission = await runStep("permission", 15_000, () => Notification.requestPermission())
         .finally(() => setAsking(false));
       if (permission !== "granted") {
+        setNeedsChrome(permission === "denied" && isSamsungInternet());
         setStatus(permission === "denied" ? "denied" : "off");
         return;
       }
@@ -94,7 +107,7 @@ export function PushSettings() {
     } catch (error) {
       setError(turnOnFailure(error));
       setNeedsChrome(error instanceof PushStepError && error.step === "permission" && error.timedOut
-        && /SamsungBrowser/.test(navigator.userAgent));
+        && isSamsungInternet());
       setStatus("off");
     } finally {
       setBusy(false);
@@ -144,7 +157,7 @@ export function PushSettings() {
       </button>
       {status === "install" && <p className="mt-3 text-sm text-foreground/70">iPhone Safari의 공유 버튼에서 ‘홈 화면에 추가’한 뒤, 홈 화면 아이콘으로 열어 주세요.</p>}
       {status === "unsupported" && <p className="mt-3 text-sm text-foreground/70">이 브라우저에서는 휴대폰 알림을 사용할 수 없어요.</p>}
-      {status === "denied" && (
+      {status === "denied" && !needsChrome && (
         <p className="mt-3 text-sm text-foreground/70">
           {isAndroid()
             ? "휴대폰 설정 → 애플리케이션 → 사용 중인 브라우저(Chrome · 삼성 인터넷) → 알림을 켜고, 브라우저의 사이트 설정에서 만나 알림을 허용해 주세요."
@@ -154,11 +167,11 @@ export function PushSettings() {
       {error && <p role="alert" className="mt-3 text-sm text-destructive">{error}</p>}
       {needsChrome && (
         <div className="mt-3 rounded-xl bg-muted p-3 text-sm leading-6 text-foreground/70">
-          <p>삼성 인터넷으로 설치한 만나는 알림을 받을 수 없어요. Chrome으로 다시 설치해 주세요.</p>
+          <p>삼성 인터넷에서는 만나 알림을 받을 수 없어요. Chrome으로 설치해 주세요.</p>
           <ol className="mt-1 list-decimal pl-5">
             <li>아래 버튼으로 Chrome에서 만나를 열고 로그인해요.</li>
             <li>Chrome 메뉴(⋮)에서 ‘앱 설치’를 눌러요.</li>
-            <li>새로 설치한 만나에서 알림을 켜고, 홈 화면의 기존 만나는 지워요.</li>
+            <li>새로 설치한 만나에서 알림을 켜고, 홈 화면에 삼성 인터넷으로 설치한 만나가 있으면 지워요.</li>
           </ol>
           <Button asChild variant="warm" size="block" className="mt-3">
             <a href={chromeIntentUrl(`${window.location.origin}/mypage`)}>Chrome으로 열기</a>
