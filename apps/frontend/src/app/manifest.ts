@@ -1,8 +1,11 @@
 import type { MetadataRoute } from "next";
+import { headers } from "next/headers";
 
 import { BACKGROUND_COLOR, SURFACE_COLOR } from "@/lib/brand";
 
-export default function manifest(): MetadataRoute.Manifest {
+export default async function manifest(): Promise<MetadataRoute.Manifest> {
+  const isIOS = /iPhone|iPad|iPod/.test((await headers()).get("user-agent") ?? "");
+
   return {
     name: "만나",
     short_name: "만나",
@@ -12,26 +15,21 @@ export default function manifest(): MetadataRoute.Manifest {
     id: "/",
     display: "standalone",
     background_color: BACKGROUND_COLOR,
-    // **실행 직후 상태바 색이 이 값이다.** iOS standalone은 앱을 켤 때 문서의 theme-color가
-    // 아니라 여기를 본다 — 브랜드 노랑(#FFCC00)을 두었더니 켤 때마다 시계 뒤가 노랬다.
-    // start_url `/`이 여는 중보기도실의 상단바와 같은 분홍이다. 시작 화면 배경(background_color)은 크림색 그대로다.
-    // ⚠️ iOS는 '홈 화면에 추가' 시점에 매니페스트를 캐시한다. 이 값을 바꿔도 이미 설치된
-    //    앱에는 반영되지 않는다 — 지우고 다시 추가해야 보인다.
-    theme_color: SURFACE_COLOR.love,
+    // **실행 직후 상태바 색이 이 값이다.** 두 OS에서 쓰임이 달라 값을 나눈다.
+    // - Android: 첫 화면이 떠 있는 동안의 상태바다. 배경(크림)과 다르면 위에 띠가 생긴다.
+    //   기도실이 열린 뒤에는 문서의 theme-color(분홍)를 따른다.
+    // - iOS: 첫 화면은 시작 이미지가 전부 덮는다. 앱이 열린 직후의 상태바에 쓰이므로(D-2204)
+    //   start_url `/`이 여는 중보기도실의 상단바 색이어야 한다.
+    // ⚠️ 폰은 '홈 화면에 추가' 시점에 매니페스트를 캐시한다. 이 값을 바꿔도 이미 설치된
+    //    앱에는 반영되지 않을 수 있다 — 지우고 다시 추가해야 보인다.
+    theme_color: isIOS ? SURFACE_COLOR.love : BACKGROUND_COLOR,
     icons: [
-      // 브랜드 노랑 위에 인사하는 마스코트(public/mascot/hi.png). 파비콘·apple-touch-icon과 같은 그림.
-      // maskable은 안드로이드가 원·물방울 등으로 잘라 내므로 마스코트를 더 작게(안전 영역 80% 안) 뒀다.
-      // 이것만 배경이 크림색(BACKGROUND_COLOR)이다 — 삼성은 앱을 켤 때 이 그림을 네모 그대로 띄워서,
-      // 노란 배경이면 크림색 첫 화면 가운데에 노란 네모가 보였다.
+      // 크림색 위에 인사하는 마스코트(public/mascot/hi.png). Android는 이 그림을 첫 화면에도 쓰므로
+      // 배경이 BACKGROUND_COLOR와 같아야 네모가 보이지 않는다. iOS 홈 아이콘은 apple-touch-icon(노랑)이다.
+      // **purpose: "maskable"을 넣지 않는다.** 있으면 삼성 인터넷이 첫 화면 아이콘에 흰 테두리를 두른다.
       // ⚠️ 폰은 '홈 화면에 추가' 시점에 아이콘을 캐시한다 — 이미 추가한 앱은 지우고 다시 추가해야 바뀐다.
-      { src: "/icons/icon-192.png", sizes: "192x192", type: "image/png" },
-      { src: "/icons/icon-512.png", sizes: "512x512", type: "image/png" },
-      {
-        src: "/icons/icon-512-maskable.png",
-        sizes: "512x512",
-        type: "image/png",
-        purpose: "maskable",
-      },
+      { src: "/icons/app-192.png", sizes: "192x192", type: "image/png" },
+      { src: "/icons/app-512.png", sizes: "512x512", type: "image/png" },
     ],
   };
 }

@@ -7,6 +7,9 @@ import { useEffect, useState } from "react";
  *
  * 캐릭터는 넣지 않는다. 설치한 앱은 OS가 캐릭터가 있는 첫 화면을 먼저 띄우므로(없앨 수 없다)
  * 여기에도 그리면 시작 화면이 두 번 뜨는 것처럼 보인다.
+ *
+ * `fixed`가 아니라 `absolute`다. iOS 26은 상단에 고정된(fixed) 요소의 배경색을 상태바에 쓴다는 보고가
+ * 있고, 이 화면이 사라진 뒤에도 상태바가 크림색으로 남았다. 기도실이 열리기 전에는 스크롤이 없어 똑같이 덮는다.
  */
 export function LaunchScreen() {
   const [visible, setVisible] = useState(true);
@@ -35,6 +38,6 @@ export function LaunchScreen() {
   if (!visible) return null;
 
   return (
-    <div data-launch-screen className="fixed inset-0 z-50 bg-muted" role="status" aria-label="만나를 여는 중" />
+    <div data-launch-screen className="absolute inset-0 z-50 bg-muted" role="status" aria-label="만나를 여는 중" />
   );
 }
