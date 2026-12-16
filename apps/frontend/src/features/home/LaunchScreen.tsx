@@ -1,9 +1,13 @@
 "use client";
 
-import Image from "next/image";
 import { useEffect, useState } from "react";
 
-/** 첫 진입에서 인증·기도 데이터가 준비되는 동안 표시하는 화면. */
+/**
+ * 첫 진입에서 인증·기도 데이터가 준비되는 동안 덮는 크림색 배경.
+ *
+ * 캐릭터는 넣지 않는다. 설치한 앱은 OS가 캐릭터가 있는 첫 화면을 먼저 띄우므로(없앨 수 없다)
+ * 여기에도 그리면 시작 화면이 두 번 뜨는 것처럼 보인다.
+ */
 export function LaunchScreen() {
   const [visible, setVisible] = useState(true);
 
@@ -31,8 +35,6 @@ export function LaunchScreen() {
   if (!visible) return null;
 
   return (
-    <div data-launch-screen className="fixed inset-0 z-50 bg-muted" role="status" aria-label="만나를 여는 중">
-      <Image src="/mascot/hi.png" alt="" width={160} height={160} priority className="absolute left-1/2 top-[45%] size-28 -translate-x-1/2 -translate-y-1/2 object-contain" />
-    </div>
+    <div data-launch-screen className="fixed inset-0 z-50 bg-muted" role="status" aria-label="만나를 여는 중" />
   );
 }

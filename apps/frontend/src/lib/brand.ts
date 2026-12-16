@@ -26,7 +26,7 @@ export const SURFACE_COLOR = {
   love: "#FFEFF2", // --manna-third-light — 기도
 } as const;
 
-/** 설치 앱을 처음 열 때 OS가 쓰는 배경. 기존 노란 시작 화면과 맞춘다. */
+/** 설치 앱을 처음 열 때 OS가 쓰는 배경. iOS 시작 이미지(public/startup)와 maskable 아이콘의 배경과 같은 크림색이다. */
 export const BACKGROUND_COLOR = SURFACE_COLOR.warm;
 
 export type Tone = keyof typeof SURFACE_COLOR;

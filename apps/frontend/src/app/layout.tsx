@@ -65,7 +65,7 @@ export const metadata: Metadata = {
  * 성경·기도·첫 화면은 각 세그먼트에서 덮어쓴다.
  *
  * iOS standalone은 **앱을 켜는 순간** 매니페스트의 색을 쓰고, 이후 이 meta를 따른다.
- * 매니페스트는 노란 시작 화면, `/`의 viewport는 준비된 기도실의 love 색을 따른다.
+ * 첫 화면이 중보기도실이라 매니페스트와 `/`의 viewport 둘 다 love다.
  */
 export const viewport: Viewport = {
   themeColor: SURFACE_COLOR.warm,
