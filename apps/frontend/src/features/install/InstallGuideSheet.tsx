@@ -6,7 +6,7 @@ import { useState, type ReactNode } from "react";
 import { Button } from "@/components/ui/button";
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { copyToClipboard } from "@/lib/clipboard";
-import { isKakao, kakaoExternalUrl, type InstallPlatform } from "./install-guide";
+import { chromeIntentUrl, isKakao, kakaoExternalUrl, type InstallPlatform } from "./install-guide";
 
 type Props = {
   open: boolean;
@@ -30,11 +30,12 @@ function instructions(platform: InstallPlatform, canPrompt: boolean): ReactNode[
     <>Safari의 공유({shareIcon}) 버튼을 누르세요.</>,
     "아래로 내려 ‘홈 화면에 추가’를 누르세요.",
   ];
-  if (canPrompt) return ["아래 ‘만나 설치하기’를 누르고 설치를 승인하세요."];
+  // 삼성 인터넷으로 설치하면 최근 갤럭시에서 알림 허용이 멈춘다. 설치 버튼(canPrompt)이 있어도 Chrome으로 보낸다.
   if (platform === "android-samsung") return [
-    "삼성 인터넷 메뉴에서 ‘설치 및 바로가기 만들기’ 또는 설치 아이콘을 누르세요.",
-    "‘홈 화면에 추가’ 또는 ‘설치’를 선택하세요.",
+    "삼성 인터넷으로 설치하면 알림을 받을 수 없어요. 아래 ‘Chrome으로 열기’를 누르세요.",
+    "Chrome에서 로그인한 뒤 나오는 안내대로 설치하세요.",
   ];
+  if (canPrompt) return ["아래 ‘만나 설치하기’를 누르고 설치를 승인하세요."];
   if (platform === "android-chrome") return [
     <>Chrome 메뉴({moreIcon})에서 ‘앱 설치’ 또는 ‘홈 화면에 추가’를 누르세요.</>,
     "화면에 나오는 설치 확인을 완료하세요.",
@@ -46,9 +47,12 @@ export function InstallGuideSheet({ open, platform, canPrompt, onClose, onSnooze
   const [copied, setCopied] = useState(false);
   const kakao = isKakao(platform);
   const ios = platform === "ios-kakao";
-  const browser = ios ? "Safari" : "기본 인터넷 앱";
+  // 갤럭시는 기본 인터넷 앱(대부분 삼성 인터넷) 대신 Chrome으로 보낸다(chromeIntentUrl 주석).
+  const browser = ios ? "Safari" : "Chrome";
   const steps = instructions(platform, canPrompt);
-  const showPrompt = canPrompt && platform.startsWith("android") && !kakao;
+  const samsung = platform === "android-samsung";
+  const showPrompt = canPrompt && platform.startsWith("android") && !kakao && !samsung;
+  const href = preview ? undefined : window.location.href;
 
   async function copyLink() {
     // 클릭 제스처 안에서 바로 호출해야 iOS가 클립보드를 허용한다.
@@ -73,13 +77,14 @@ export function InstallGuideSheet({ open, platform, canPrompt, onClose, onSnooze
               <SheetDescription>카카오톡 안에서는 로그인이 번거롭고 유지되지 않아요</SheetDescription>
             </SheetHeader>
             <Button asChild variant="warm" size="block" className="mt-5">
-              <a href={preview ? undefined : kakaoExternalUrl(window.location.href)}>
-                <ExternalLink className="size-4" /> {ios ? "Safari로 열기" : "기본 인터넷 앱으로 열기"}
+              <a href={href && (ios ? kakaoExternalUrl(href) : chromeIntentUrl(href))}>
+                <ExternalLink className="size-4" /> {browser}로 열기
               </a>
             </Button>
             <div className="mt-4 rounded-xl bg-muted p-3 text-sm leading-6 text-foreground/70">
               <p>
                 버튼이 안 되면 카카오톡 화면의 메뉴({ios ? shareIcon : moreIcon})에서 ‘{ios ? "Safari로 열기" : "기본 인터넷 앱으로 열기"}’를 누르세요.
+                {!ios && " 그다음 열린 화면의 ‘Chrome으로 열기’를 누르면 돼요."}
               </p>
               <Button variant="outline" size="sm" className="mt-2 gap-1.5" onClick={copyLink}>
                 {copied ? <Check /> : <Copy />}
@@ -114,6 +119,13 @@ export function InstallGuideSheet({ open, platform, canPrompt, onClose, onSnooze
             {showPrompt && (
               <Button variant="warm" size="block" className="mt-6" onClick={onPrompt}>
                 <Download className="size-4" /> 만나 설치하기
+              </Button>
+            )}
+            {samsung && (
+              <Button asChild variant="warm" size="block" className="mt-6">
+                <a href={href && chromeIntentUrl(href)}>
+                  <ExternalLink className="size-4" /> Chrome으로 열기
+                </a>
               </Button>
             )}
             {preview && showPrompt && <p className="mt-2 text-center text-xs text-foreground/50">미리보기에서는 설치 버튼이 동작하지 않습니다.</p>}

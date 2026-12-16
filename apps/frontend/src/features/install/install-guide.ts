@@ -50,6 +50,19 @@ export function kakaoExternalUrl(href: string): string {
   return `kakaotalk://web/openExternal?url=${encodeURIComponent(href)}`;
 }
 
+/**
+ * 안드로이드에서 주소를 Chrome으로 여는 intent 주소. Chrome이 없으면 같은 주소를 지금 브라우저로 연다.
+ *
+ * 갤럭시를 Chrome으로 보내는 이유: 최근 갤럭시에서 삼성 인터넷으로 설치한 만나는 알림 허용 창을 띄우지
+ * 못하고 권한 요청이 멈춘다. 같은 폰에서 Chrome으로 설치하면 된다(07_HISTORY 2026-12-16).
+ */
+export function chromeIntentUrl(href: string): string {
+  const url = new URL(href);
+  return `intent://${url.host}${url.pathname}${url.search}`
+    + `#Intent;scheme=${url.protocol.replace(":", "")};package=com.android.chrome;`
+    + `S.browser_fallback_url=${encodeURIComponent(url.href)};end`;
+}
+
 export function snoozeToday(): void { save(SNOOZED_DATE_KEY, kstDate()); }
 export function markInstalled(): void { save(INSTALLED_KEY, "true"); }
 

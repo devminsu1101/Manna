@@ -47,3 +47,13 @@ test("kakao in-app guide opens before login and ignores the installed mark", () 
   assert.equal(guide.mayAutoOpen(true), true);
   assert.equal(guide.mayAutoOpen(), false);
 });
+
+test("chrome intent keeps the path and query and falls back to the same page", () => {
+  const guide = load("features/install/install-guide.ts", {}, {}, {});
+  const href = "https://manna-five-tau.vercel.app/invite/AB12?x=1";
+  assert.equal(
+    guide.chromeIntentUrl(href),
+    "intent://manna-five-tau.vercel.app/invite/AB12?x=1#Intent;scheme=https;package=com.android.chrome;"
+      + `S.browser_fallback_url=${encodeURIComponent(href)};end`,
+  );
+});

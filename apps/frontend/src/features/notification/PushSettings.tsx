@@ -2,7 +2,8 @@
 
 import { useEffect, useState } from "react";
 
-import { isStandalone } from "@/features/install/install-guide";
+import { Button } from "@/components/ui/button";
+import { chromeIntentUrl, isStandalone } from "@/features/install/install-guide";
 import { cn } from "@/lib/utils";
 import {
   currentSubscription, isAndroid, needsHomeScreen, pushSupported, PushStepError, registerSubscription,
@@ -39,6 +40,8 @@ export function PushSettings() {
   const [error, setError] = useState("");
   // 권한 창을 기다리는 동안은 문구를 달리해, 캡처만으로 권한 단계에서 멈춘 것을 알 수 있게 한다.
   const [asking, setAsking] = useState(false);
+  // 최근 갤럭시에서 삼성 인터넷으로 설치한 앱은 권한 요청이 답 없이 멈춘다. 그때만 Chrome 재설치를 안내한다.
+  const [needsChrome, setNeedsChrome] = useState(false);
 
   useEffect(() => {
     let alive = true;
@@ -62,6 +65,7 @@ export function PushSettings() {
 
   async function turnOn() {
     setError("");
+    setNeedsChrome(false);
     setBusy(true);
     try {
       // iPhone은 사용자의 탭에 직접 연결된 권한 요청만 허용한다.
@@ -89,6 +93,8 @@ export function PushSettings() {
       setStatus("on");
     } catch (error) {
       setError(turnOnFailure(error));
+      setNeedsChrome(error instanceof PushStepError && error.step === "permission" && error.timedOut
+        && /SamsungBrowser/.test(navigator.userAgent));
       setStatus("off");
     } finally {
       setBusy(false);
@@ -146,6 +152,19 @@ export function PushSettings() {
         </p>
       )}
       {error && <p role="alert" className="mt-3 text-sm text-destructive">{error}</p>}
+      {needsChrome && (
+        <div className="mt-3 rounded-xl bg-muted p-3 text-sm leading-6 text-foreground/70">
+          <p>삼성 인터넷으로 설치한 만나는 알림을 받을 수 없어요. Chrome으로 다시 설치해 주세요.</p>
+          <ol className="mt-1 list-decimal pl-5">
+            <li>아래 버튼으로 Chrome에서 만나를 열고 로그인해요.</li>
+            <li>Chrome 메뉴(⋮)에서 ‘앱 설치’를 눌러요.</li>
+            <li>새로 설치한 만나에서 알림을 켜고, 홈 화면의 기존 만나는 지워요.</li>
+          </ol>
+          <Button asChild variant="warm" size="block" className="mt-3">
+            <a href={chromeIntentUrl(`${window.location.origin}/mypage`)}>Chrome으로 열기</a>
+          </Button>
+        </div>
+      )}
     </div>
   );
 }
