@@ -14,7 +14,9 @@ import {
 import type { CommunitySummary } from "@/features/community/types";
 import { apiFetch } from "@/lib/api";
 import { cn } from "@/lib/utils";
+import { MAX_REFS, refInput, type SharingRef } from "../refs";
 import { PhotoPicker, uploadPhotos, type Photo } from "./PhotoPicker";
+import { SharingRefEditor } from "./SharingRefEditor";
 
 /** `/communities/new`의 입력 필드와 같은 테두리·포커스. 프리미티브가 없어 클래스를 옮겨 쓴다. */
 export const FIELD_CLASS =
@@ -32,14 +34,18 @@ export const FIELD_CLASS =
 export function NewSharingForm({
   communities,
   preselected,
+  initialRefs = [],
 }: {
   communities: CommunitySummary[];
   /** 대문 자료실의 +로 들어오면 그 방이 미리 골라져 있다. */
   preselected: number[];
+  /** 성경에서 칠하고 나누기로 들어오면(`?refs=`) 그 말씀이 붙어 있다. */
+  initialRefs?: SharingRef[];
 }) {
   const router = useRouter();
   const [body, setBody] = useState("");
   const [photos, setPhotos] = useState<Photo[]>([]);
+  const [refs, setRefs] = useState<SharingRef[]>(initialRefs);
   const [selected, setSelected] = useState<number[]>(preselected);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -47,7 +53,7 @@ export function NewSharingForm({
   const toggle = (id: number) =>
     setSelected((prev) => (prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]));
 
-  const ready = body.trim() !== "" && selected.length > 0;
+  const ready = body.trim() !== "" && selected.length > 0 && refs.length <= MAX_REFS;
 
   async function submit() {
     setSubmitting(true);
@@ -58,7 +64,7 @@ export function NewSharingForm({
       const res = await apiFetch("/api/v1/sharings", {
         method: "POST",
         headers: { "content-type": "application/json" },
-        body: JSON.stringify({ type: "daily", body, communityIds: selected, photoUrls }),
+        body: JSON.stringify({ type: "daily", body, communityIds: selected, photoUrls, refs: refs.map(refInput) }),
       });
       if (res.status === 401) return router.push("/login");
       const json = await res.json().catch(() => null);
@@ -87,6 +93,7 @@ export function NewSharingForm({
           className={cn(FIELD_CLASS, "min-h-40 resize-none leading-relaxed")}
         />
         <PhotoPicker photos={photos} onChange={setPhotos} disabled={submitting} />
+        <SharingRefEditor refs={refs} onChange={setRefs} disabled={submitting} />
       </CommunitySection>
 
       <CommunitySection

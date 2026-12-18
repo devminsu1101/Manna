@@ -1,16 +1,21 @@
 "use client";
 
-import { Check, CircleAlert, Copy, X } from "lucide-react";
+import { Check, CircleAlert, Copy, PenLine, X } from "lucide-react";
+import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 
 import { Button } from "@/components/ui/button";
 import { copyToClipboard } from "@/lib/clipboard";
 import { cn } from "@/lib/utils";
-import { buildCopyText, type SelectedVerse } from "../copy-text";
+import { composeWithRefs, MAX_REFS, passageRef } from "@/features/sharing/refs";
+import { buildCopyText, groupPassages, type SelectedVerse } from "../copy-text";
 import { useVerseSelectionStore } from "./VerseSelectionProvider";
 
 /** 복사 결과를 버튼에 띄워 두는 시간. 이보다 짧으면 눈으로 못 잡는다. */
 const FEEDBACK_MS = 1500;
+
+/** 나눌 수 없을 때의 안내를 띄워 두는 시간. 문장이라 복사 결과보다 길게 둔다. */
+const NOTICE_MS = 2500;
 
 /** 서버 렌더용 빈 스냅샷. 매번 새 배열을 만들면 useSyncExternalStore가 무한 루프에 빠진다. */
 const NO_VERSES: readonly SelectedVerse[] = [];
@@ -46,7 +51,18 @@ const ICON: Record<Status, React.ElementType> = {
  * 네비가 숨으면 함께 내려온다. 방금 절을 골랐으니 계속 보여야 한다.
  * bottom-4(16px) + -translate-y-16(64px) = 80px — 네비가 보일 때의 위치.
  */
-export function CopyVerseButton({ navHidden }: { navHidden: boolean }) {
+export function CopyVerseButton({
+  navHidden,
+  shareable = false,
+}: {
+  navHidden: boolean;
+  /**
+   * 나누기 버튼을 둘지. 성경 리더만 둔다 — 챌린지 하루 화면은 읽다가 떠나지 않게 복사 · 해제만 있고,
+   * 칠한 절은 다 읽은 뒤 완료 시트의 나누기가 이어받는다.
+   */
+  shareable?: boolean;
+}) {
+  const router = useRouter();
   const store = useVerseSelectionStore();
   const verses = useSyncExternalStore(store.subscribe, store.verses, () => NO_VERSES);
 
@@ -65,7 +81,25 @@ export function CopyVerseButton({ navHidden }: { navHidden: boolean }) {
   const timer = useRef(0);
   useEffect(() => () => window.clearTimeout(timer.current), []);
 
+  /** 나눌 수 없을 때의 안내. 이것도 어느 선택에 대한 말인지 들고 있어 선택이 바뀌면 사라진다. */
+  const [notice, setNotice] = useState<{ text: string; of: readonly SelectedVerse[] } | null>(null);
+  const noticeText = notice?.of === verses ? notice.text : null;
+  const noticeTimer = useRef(0);
+  useEffect(() => () => window.clearTimeout(noticeTimer.current), []);
+
   if (verses.length === 0) return null;
+
+  // 칠한 덩어리마다 딱지 하나. 넘치면 몰래 자르지 않고 막는다 — 빠진 줄 모르고 지나간다.
+  const handleShare = () => {
+    const refs = groupPassages(verses).map(passageRef);
+    if (refs.length > MAX_REFS) {
+      setNotice({ text: `${MAX_REFS}군데까지 나눌 수 있어요. 칠한 곳을 조금 줄여 주세요`, of: verses });
+      window.clearTimeout(noticeTimer.current);
+      noticeTimer.current = window.setTimeout(() => setNotice(null), NOTICE_MS);
+      return;
+    }
+    router.push(composeWithRefs(refs));
+  };
 
   // 클립보드 호출까지 await를 끼우지 않는다. iOS Safari는 사용자 제스처가 끊기면 거부한다.
   const handleCopy = async () => {
@@ -97,7 +131,7 @@ export function CopyVerseButton({ navHidden }: { navHidden: boolean }) {
   return (
     <div
       className={cn(
-        "pointer-events-none fixed inset-x-0 bottom-4 z-40 flex justify-center gap-2 px-4",
+        "pointer-events-none fixed inset-x-0 bottom-4 z-40 flex flex-wrap justify-center gap-2 px-4",
         "transition-transform duration-200",
         !navHidden && "-translate-y-16",
       )}
@@ -127,6 +161,31 @@ export function CopyVerseButton({ navHidden }: { navHidden: boolean }) {
       >
         <X className="size-5" />
       </Button>
+
+      {noticeText && (
+        <p role="alert" className="order-first w-full text-center">
+          <span className="inline-block rounded-full bg-foreground/85 px-4 py-2 text-sm text-white shadow-lg">
+            {noticeText}
+          </span>
+        </p>
+      )}
+
+      {/* 나누기는 해제와 같은 흰 원이다 — 주 동작은 여전히 오른쪽 끝의 복사다. */}
+      {shareable && (
+        <Button
+          variant="outline"
+          size="icon-lg"
+          onClick={handleShare}
+          aria-label="이 말씀으로 나누기"
+          className={cn(
+            "pointer-events-auto size-12 rounded-full shadow-lg",
+            "border-1 border-secondary text-secondary",
+            "hover:bg-secondary hover:text-white",
+          )}
+        >
+          <PenLine className="size-5" />
+        </Button>
+      )}
 
       <Button
         variant={status === "failed" ? "destructive" : "secondary"}

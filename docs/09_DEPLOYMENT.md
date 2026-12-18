@@ -170,6 +170,7 @@ psql "DATABASE_PUBLIC_URL값" -v ON_ERROR_STOP=1 -f apps/migrations/2026-11-04_p
 | 2026-10-23 | D-3625 읽기 전용 관리자 | 아래 |
 | 2026-12-07 | 나눔 사진 0~5장 | `apps/migrations/2026-12-07_sharing_photos.sql` — 백엔드 배포 **전에** 적용 |
 | 2026-12-14 | 성경읽기 챌린지 | `apps/migrations/2026-12-14_reading_plans.sql` → `2026-12-14_reading_plans_seed.sql` 순서로 백엔드 배포 **전에** 적용. 시드는 다시 실행해도 참여·완료 기록이 유지되므로, 읽기표 원본이나 제목·설명을 고쳐 `npm run reading:build`로 다시 만들었을 때도 시드만 다시 적용하면 된다 |
+| 2026-12-18 | 나눔 말씀 딱지 | `apps/migrations/2026-12-18_sharing_refs.sql` — 2026-12-14 읽기표 스키마 다음, 백엔드 배포 **전에** 적용 |
 
 ```sql
 -- D-3624

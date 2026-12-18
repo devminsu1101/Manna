@@ -34,12 +34,14 @@ public class SharingService {
     private final CommunityService communities;
     private final UserRepository users;
     private final NotificationService notifications;
+    private final SharingRefs refs;
 
     public SharingService(
             SharingRepository sharings,
             CommunityService communities,
             UserRepository users,
-            NotificationService notifications, SharingDiscussionService discussions) {
+            NotificationService notifications, SharingDiscussionService discussions, SharingRefs refs) {
+        this.refs = refs;
         this.discussions = discussions;
         this.sharings = sharings;
         this.communities = communities;
@@ -51,12 +53,16 @@ public class SharingService {
 
     public record Author(Integer userId, String name, String profileImageUrl) {}
 
-    /** communityId: 이 글이 걸린 방. 상세의 "공동체로"가 간다. 방이 지워졌으면 null. */
+    /**
+     * communityId: 이 글이 걸린 방. 상세의 "공동체로"가 간다. 방이 지워졌으면 null.
+     * refs: 글 끝에 붙는 말씀 딱지. 보이는 순서다. 없으면 빈 목록.
+     */
     public record Item(
             Integer id,
             String type,
             String body,
             List<String> photoUrls,
+            List<SharingRefs.Ref> refs,
             Author author,
             OffsetDateTime createdAt,
             boolean mine,
@@ -70,11 +76,13 @@ public class SharingService {
 
     @Transactional
     public Created create(
-            Integer userId, String type, String body, List<Integer> communityIds, List<String> photoUrls) {
+            Integer userId, String type, String body, List<Integer> communityIds, List<String> photoUrls,
+            List<SharingRefs.Input> refInputs) {
         if (!Sharing.DAILY.equals(type) && !Sharing.SCRIPTURE.equals(type)) {
             throw ApiException.badRequest("나눔 종류는 daily 또는 scripture입니다.");
         }
         List<String> photos = photoUrls == null ? List.of() : requireUploaded(photoUrls);
+        List<SharingRefs.Input> attached = refInputs == null ? List.of() : refs.validate(refInputs);
         Set<Integer> ids = new LinkedHashSet<>(communityIds);
         // 같은 규칙으로 막는다: 없는 방·pending 404, 비멤버 403.
         Map<Integer, String> names = new LinkedHashMap<>();
@@ -91,6 +99,8 @@ public class SharingService {
             draft.updatePhotos(photos);
             Sharing s = sharings.save(draft);
             sharings.shareTo(s.getId(), id);
+            // 딱지도 사진처럼 방마다 따로 가진다.
+            refs.replace(s.getId(), attached);
             if (first == null) {
                 first = s.getId();
             }
@@ -113,7 +123,8 @@ public class SharingService {
         // 작성자를 한 번에 올려 둔다 — 아래 getAuthor()가 줄마다 쿼리하지 않게.
         users.findAllById(found.stream().map(s -> s.getAuthor().getId()).distinct().toList());
         var counts = discussions.counts(communityId, userId);
-        return new ListResponse(found.stream().map(s -> toItem(s, userId, communityId,
+        var refsById = refs.load(found.stream().map(Sharing::getId).toList());
+        return new ListResponse(found.stream().map(s -> toItem(s, refsById.getOrDefault(s.getId(), List.of()), userId, communityId,
             counts.getOrDefault(s.getId(), new SharingDiscussionService.Counts(0, 0, false)), true)).toList());
     }
 
@@ -158,14 +169,18 @@ public class SharingService {
         if (requestedCommunity != null && !active) throw notFound();
         var counts = active ? discussions.counts(room, userId).getOrDefault(sharingId, new SharingDiscussionService.Counts(0, 0, false))
             : new SharingDiscussionService.Counts(0, 0, false);
-        return toItem(s, userId, room, counts, active);
+        return toItem(s, refs.load(sharingId), userId, room, counts, active);
     }
 
     // ── PATCH /sharings/{id} ─────────────────────────────────────────────
 
     @Transactional
-    public void update(Integer userId, Integer sharingId, String body, List<String> photoUrls) {
+    public void update(
+            Integer userId, Integer sharingId, String body, List<String> photoUrls, List<SharingRefs.Input> refInputs) {
         Sharing s = requireMine(userId, sharingId);
+        if (refInputs != null) {
+            refs.replace(sharingId, refs.validate(refInputs));
+        }
         s.updateBody(body.strip());
         if (photoUrls != null) {
             // ponytail: 빠진 사진의 Blob은 지우지 않는다 — 다른 방의 글이 같은 주소를 가리킬 수 있다.
@@ -219,13 +234,14 @@ public class SharingService {
         return ApiException.notFound("없는 나눔입니다.");
     }
 
-    private static Item toItem(Sharing s, Integer userId, Integer communityId, SharingDiscussionService.Counts counts, boolean active) {
+    private static Item toItem(Sharing s, List<SharingRefs.Ref> refs, Integer userId, Integer communityId, SharingDiscussionService.Counts counts, boolean active) {
         User a = s.getAuthor();
         return new Item(
             s.getId(),
             s.getType(),
             s.getBody(),
             s.getPhotoUrls(),
+            refs,
             new Author(a.getId(), a.getName(), a.getProfileImageUrl()),
             // 응답 시각은 +09:00(D-3402) — 화면이 앞 10자를 날짜로 쓴다.
             s.getCreatedAt().atZoneSameInstant(PrayerService.KST).toOffsetDateTime(),

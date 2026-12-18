@@ -1,5 +1,15 @@
 # ERD (데이터 모델)
 
+## 나눔 말씀 딱지 (2026-12-18 추가)
+
+- `sharing_refs`: `(sharing_id, position)` 기본 키, `kind`, `book` · `chapter` · `verse_start` · `verse_end`, `plan_slug` · `read_on`. 나눔 끝에 붙는 참고 목록이고 `position`(0~9)이 보이는 순서다 — 한 글에 10개까지.
+  - `kind='bible'`: 한 장 안의 절 범위. `book`은 프론트 성경 데이터의 권 코드, 한 절이면 `verse_end = verse_start`.
+  - `kind='reading_day'`: 읽기 챌린지의 하루. `plan_slug`는 `reading_plans(slug)` 외래 키(ON DELETE · ON UPDATE CASCADE).
+  - 나중에 신앙고백과 요리문답이 들어오면 `kind`를 더한다.
+- 나눔 삭제 시 함께 삭제된다. 여러 방에 올린 글은 방마다 딱지를 따로 가진다(D-3507과 같다).
+- `sharings`의 옛 성경 참조 4컬럼(`book_id` · `chapter_num` · `verse_start` · `verse_end`)과 `type='scripture'`는 쓰지 않는다 — 한 글에 구절 하나만 담을 수 있었다.
+- 운영 적용 SQL: `apps/migrations/2026-12-18_sharing_refs.sql`(`2026-12-14_reading_plans.sql` 다음).
+
 ## 성경읽기 챌린지 (2026-12-14 추가)
 
 - `reading_plans`: `id`, `slug`(고유, 주소에 쓰임), `title`, `description`, `guide_url`(읽기표를 만든 곳의 안내 페이지, NULL 가능), `starts_on`, `ends_on`.

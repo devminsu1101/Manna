@@ -9,8 +9,8 @@ export type SelectedVerse = {
   endVerseNum?: number;
 };
 
-/** 붙어 있는 절들을 한 덩어리로 묶은 것. 머리말 한 줄 + 본문 한 줄이 된다. */
-type Passage = {
+/** 붙어 있는 절들을 한 덩어리로 묶은 것. 복사하면 머리말 한 줄 + 본문 한 줄, 나누면 딱지 하나가 된다. */
+export type Passage = {
   book: string;
   chapterNum: number;
   start: number;
@@ -36,6 +36,24 @@ type Passage = {
  * @param verses 읽기 순서로 정렬된 선택 목록.
  */
 export function buildCopyText(verses: readonly SelectedVerse[]): string {
+  return groupPassages(verses).map(formatPassage).join("\n\n");
+}
+
+function formatPassage(passage: Passage): string {
+  // 권 메타를 못 찾으면 약어라도 남긴다. 본문을 통째로 버리는 것보단 낫다.
+  const bookName = getBook(passage.book)?.name ?? passage.book;
+  const range =
+    passage.start === passage.end ? `${passage.start}` : `${passage.start}-${passage.end}`;
+  return `[${bookName} ${passage.chapterNum}:${range}]\n${passage.texts.join(" ")}`;
+}
+
+/**
+ * 선택한 절을 덩어리로 묶는다. 연속한 절은 한 덩어리, 끊기거나 장이 바뀌면 새 덩어리다.
+ * 복사(buildCopyText)와 나누기(딱지)가 같은 규칙을 쓴다 — 복사했을 때의 머리말 하나가 딱지 하나다.
+ *
+ * @param verses 읽기 순서로 정렬된 선택 목록.
+ */
+export function groupPassages(verses: readonly SelectedVerse[]): Passage[] {
   const passages: Passage[] = [];
 
   for (const verse of verses) {
@@ -55,13 +73,5 @@ export function buildCopyText(verses: readonly SelectedVerse[]): string {
     }
   }
 
-  return passages.map(formatPassage).join("\n\n");
-}
-
-function formatPassage(passage: Passage): string {
-  // 권 메타를 못 찾으면 약어라도 남긴다. 본문을 통째로 버리는 것보단 낫다.
-  const bookName = getBook(passage.book)?.name ?? passage.book;
-  const range =
-    passage.start === passage.end ? `${passage.start}` : `${passage.start}-${passage.end}`;
-  return `[${bookName} ${passage.chapterNum}:${range}]\n${passage.texts.join(" ")}`;
+  return passages;
 }

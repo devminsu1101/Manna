@@ -29,13 +29,15 @@ export type SelectionStore = {
   clear: () => void;
 };
 
-function createSelectionStore(): SelectionStore {
-  const selected = new Map<VerseId, Omit<SelectedVerse, "id">>();
+function createSelectionStore(initial: readonly SelectedVerse[] = []): SelectionStore {
+  const selected = new Map<VerseId, Omit<SelectedVerse, "id">>(
+    initial.map(({ id, ...verse }) => [id, verse]),
+  );
   const listeners = new Set<() => void>();
 
   // getSnapshot이 매번 새 배열을 만들면 useSyncExternalStore가 무한 루프에 빠진다.
   // 변경 시점에만 다시 만들어 캐시한다.
-  let snapshot: readonly SelectedVerse[] = [];
+  let snapshot: readonly SelectedVerse[] = [...initial].sort((a, b) => compareVerseIds(a.id, b.id));
 
   const emit = () => {
     snapshot = [...selected]
@@ -66,9 +68,16 @@ function createSelectionStore(): SelectionStore {
 
 const VerseSelectionContext = createContext<SelectionStore | null>(null);
 
-export function VerseSelectionProvider({ children }: { children: React.ReactNode }) {
+export function VerseSelectionProvider({
+  children,
+  initial,
+}: {
+  children: React.ReactNode;
+  /** 처음부터 골라져 있을 절. 나눔의 딱지로 들어오면(`?v=`) 그 범위가 칠해진 채 열린다. */
+  initial?: readonly SelectedVerse[];
+}) {
   // 최초 렌더에 한 번만 만든다. 이후 정체성이 고정된다.
-  const [store] = useState(createSelectionStore);
+  const [store] = useState(() => createSelectionStore(initial));
   return <VerseSelectionContext.Provider value={store}>{children}</VerseSelectionContext.Provider>;
 }
 

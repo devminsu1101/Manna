@@ -50,7 +50,7 @@ import { useCurrentChapterStore } from "./CurrentChapterProvider";
  * 보정이 **상대값**이라 두 번 불러도 안전하다. 첫 번째가 성공했으면 두 번째는 차분이 0이라
  * 아무것도 하지 않는다. 목록 맨 앞/뒤라 가운데로 못 가는 경우도 마찬가지로 클램프될 뿐이다.
  */
-function centerInScrollArea(el: HTMLElement | null): () => void {
+export function centerInScrollArea(el: HTMLElement | null): () => void {
   const viewport = el?.closest<HTMLElement>("[data-radix-scroll-area-viewport]");
   if (!el || !viewport) return () => {};
 
@@ -81,6 +81,7 @@ export function BiblePicker({ bookName, bookAbbrev }: { bookName: string; bookAb
   const store = useCurrentChapterStore();
   const chapterNum = useSyncExternalStore(store.subscribe, store.get, store.get);
 
+  const router = useRouter();
   const [open, setOpen] = useState(false);
   // 어느 권의 장을 고르는 중인가. null이면 권 목록 단계다.
   const [picking, setPicking] = useState<Book | null>(null);
@@ -102,6 +103,9 @@ export function BiblePicker({ bookName, bookAbbrev }: { bookName: string; bookAb
     // 제자리를 다시 고른 경우는 pushJump가 알아서 걸러낸다.
     pushJump(bookAbbrev, chapterNum, destAbbrev, destChapter);
     change(false);
+    // Link가 아니라 router.push인 이유: 이동과 동시에 시트를 닫아야 한다. Link만 두면
+    // 라우팅은 되는데 시트가 그대로 열려 있다.
+    router.push(`/bible/${destAbbrev}/${destChapter}`);
   };
 
   return (
@@ -159,11 +163,12 @@ export function BiblePicker({ bookName, bookAbbrev }: { bookName: string; bookAb
  * 검색 input은 손대지 않았다. autofocus가 없어서 누르기 전엔 키보드가 안 뜬다 —
  * "목록으로 훑다가 필요하면 검색"이라는 흐름이 이미 성립해 있었고, 빠졌던 건 시작 위치뿐이다.
  */
-function BookStep({
+export function BookStep({
   currentAbbrev,
   onPick,
 }: {
-  currentAbbrev: string;
+  /** 지금 읽는 권. 나눔의 말씀 붙이기처럼 읽는 권이 없는 곳에서는 비운다. */
+  currentAbbrev?: string;
   onPick: (book: Book) => void;
 }) {
   const [query, setQuery] = useState("");
@@ -273,7 +278,7 @@ function BookStep({
  * 지금 읽는 권을 골랐으면 현재 장을 가운데로 올리고 채워서 짚는다. 시편 150장 그리드에서
  * 지금 어디쯤인지 안 보이는 건 권 목록과 같은 문제였다.
  */
-function ChapterStep({
+export function ChapterStep({
   book,
   currentChapterNum,
   onBack,
@@ -283,21 +288,17 @@ function ChapterStep({
   /** 이 권이 지금 읽는 권일 때만 들어온다. */
   currentChapterNum?: number;
   onBack: () => void;
-  /** 목적지를 넘긴다 — 부모가 시트를 닫으면서 점프를 기록해야 하는데, 그 판단에 목적지가 필요하다. */
+  /**
+   * 목적지를 넘긴다 — 리더는 시트를 닫으면서 점프를 기록하고 그 장으로 가고,
+   * 나눔의 말씀 붙이기는 절 단계로 넘어간다. 이동은 부르는 쪽이 정한다.
+   */
   onPick: (abbrev: string, chapterNum: number) => void;
 }) {
-  const router = useRouter();
-
   const currentRef = useRef<HTMLButtonElement>(null);
 
   useLayoutEffect(() => centerInScrollArea(currentRef.current), []);
 
-  // Link가 아니라 router.push인 이유: 이동과 동시에 시트를 닫아야 한다. Link만 두면
-  // 라우팅은 되는데 시트가 그대로 열려 있다.
-  const go = (n: number) => {
-    onPick(book.abbrev, n);
-    router.push(`/bible/${book.abbrev}/${n}`);
-  };
+  const go = (n: number) => onPick(book.abbrev, n);
 
   return (
     <>

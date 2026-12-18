@@ -10,7 +10,11 @@ import { fetchChapter } from "../client";
 import { rememberLastRead } from "../last-read";
 import type { Book, Chapter } from "../types";
 import { ChapterSection } from "./ChapterSection";
+import { toVerseId, verseElementId } from "../verse-id";
 import { useCurrentChapterStore } from "./CurrentChapterProvider";
+
+/** 딱지로 들어왔을 때 첫 절과 헤더 사이의 여백(px). */
+const FOCUS_GAP = 12;
 
 /**
  * **다음 장 전용.** 장이 끝나기 약 1.5화면 전에 당긴다. 더 키우면 플링 한 번에 안 읽을 장까지 받는다.
@@ -129,10 +133,13 @@ function documentTop(el: HTMLElement): number {
  */
 export function ChapterFeed({
   initialChapter,
+  focusVerse,
   nextBook,
   prevBook,
 }: {
   initialChapter: Chapter;
+  /** 진입할 때 머리 대신 이 절로 스크롤한다. 나눔의 말씀 딱지로 들어온 경우(`?v=`). */
+  focusVerse?: number;
   nextBook: Book | null;
   prevBook: Book | null;
 }) {
@@ -277,10 +284,17 @@ export function ChapterFeed({
     const header = document.querySelector("header");
     if (!section || !band || !header) return;
 
-    const target =
-      documentTop(section) -
-      header.getBoundingClientRect().height +
-      band.getBoundingClientRect().height;
+    // 딱지로 들어왔으면 그 절이 헤더 바로 아래에 오게 한다. 밴드는 sticky라 헤더 밑에 숨어 있다.
+    // 조금 띄워(FOCUS_GAP) 칠한 줄의 윗부분이 헤더에 붙어 보이지 않게 한다.
+    const verse =
+      focusVerse === undefined
+        ? null
+        : document.getElementById(verseElementId(toVerseId(book.abbrev, initialChapter.chapterNum, focusVerse)));
+    const target = verse
+      ? documentTop(verse) - header.getBoundingClientRect().height - FOCUS_GAP
+      : documentTop(section) -
+        header.getBoundingClientRect().height +
+        band.getBoundingClientRect().height;
 
     // 위에 밀어낼 게 없는 장이면 할 일이 없다.
     //
@@ -299,7 +313,7 @@ export function ChapterFeed({
     }
 
     if (scrollWithoutIntent(target)) initialScrollDone.current = true;
-  }, [chapters, entryReady, initialChapter.chapterNum]);
+  }, [chapters, entryReady, initialChapter.chapterNum, focusVerse, book.abbrev]);
 
   // ── 다음 장 ──────────────────────────────────────────────────
   const loadNext = useCallback(async () => {

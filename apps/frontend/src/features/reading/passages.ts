@@ -8,6 +8,8 @@ import type { ReadingPassage } from "./types";
 export type LoadedPassage = {
   /** 예: `에스라 6–7장`, `마태복음 13:24–58`, `시편 78:40–79:13` */
   label: string;
+  /** 권 코드. 절 선택(VerseList)이 절 식별자를 만드는 데 쓴다. */
+  book: string;
   bookName: string;
   chapters: { chapterNum: number; verses: Verse[] }[];
 };
@@ -32,7 +34,7 @@ export async function loadPassage(passage: ReadingPassage): Promise<LoadedPassag
       verses: chapter.verses.filter((verse) => verse.verseNum >= from && verse.verseNum <= to),
     });
   }
-  return { label: `${bookName} ${rangeLabel(passage, chapters)}`, bookName, chapters };
+  return { label: `${bookName} ${rangeLabel(passage, chapters)}`, book: passage.book, bookName, chapters };
 }
 
 function rangeLabel(passage: ReadingPassage, chapters: LoadedPassage["chapters"]): string {

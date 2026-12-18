@@ -3,7 +3,7 @@
 import { useSyncExternalStore } from "react";
 
 import { cn } from "@/lib/utils";
-import type { VerseId } from "../verse-id";
+import { verseElementId, type VerseId } from "../verse-id";
 import { useVerseSelectionStore } from "./VerseSelectionProvider";
 
 /** 절 한 줄. 탭하면 선택/해제된다. 선택된 절은 배경이 깔리고 번호가 굵어진다. */
@@ -23,11 +23,13 @@ export function VerseRow({
   const isSelected = useSyncExternalStore(
     store.subscribe,
     () => store.has(verseId),
-    () => false, // 서버 렌더에서는 항상 미선택
+    // 서버 렌더도 스토어를 읽는다. 딱지로 들어온 범위(`?v=`)는 처음부터 칠해져 있어야 깜빡이지 않는다.
+    () => store.has(verseId),
   );
 
   return (
-    <li>
+    // id: 딱지로 들어올 때(`?v=`) ChapterFeed가 이 줄로 스크롤한다.
+    <li id={verseElementId(verseId)}>
       <button
         type="button"
         onClick={() => store.toggle(verseId, { text, endVerseNum })}

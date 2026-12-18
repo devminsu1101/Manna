@@ -556,4 +556,70 @@ class SharingApiTests {
         discussion("a", id, rid).andExpect(jsonPath("$.commentCount").value(1))
             .andExpect(jsonPath("$.comments.length()").value(1));
     }
+
+    @Test
+    void 말씀_딱지는_순서대로_붙고_방마다_따로_고치며_열개까지다() throws Exception {
+        User a = user("a");
+        Community one = room("A방", a);
+        Community two = room("B방", a);
+        jdbc.update("INSERT INTO reading_plans (slug, title, starts_on, ends_on)"
+            + " VALUES ('ref-plan', '시험 읽기표', DATE '2027-01-04', DATE '2027-01-05')");
+        jdbc.update("INSERT INTO reading_plan_passages (plan_id, read_on, track, position, book, start_chapter, end_chapter)"
+            + " SELECT id, DATE '2027-01-04', 1, 1, 'gn', 1, 1 FROM reading_plans WHERE slug = 'ref-plan'");
+
+        String refs = "[{\"kind\":\"bible\",\"book\":\"dt\",\"chapter\":6,\"verseStart\":4,\"verseEnd\":9},"
+            + "{\"kind\":\"bible\",\"book\":\"re\",\"chapter\":21,\"verseStart\":4},"
+            + "{\"kind\":\"reading_day\",\"plan\":\"ref-plan\",\"date\":\"2027-01-04\"}]";
+        String res = share("a", "{\"type\":\"daily\",\"body\":\"말씀\",\"communityIds\":[" + one.getId() + "," + two.getId()
+                + "],\"refs\":" + refs + "}")
+            .andExpect(status().isCreated()).andReturn().getResponse().getContentAsString();
+        int inA = JsonPath.read(res, "$.id");
+        int inB = jdbc.queryForObject(
+            "SELECT sharing_id FROM sharing_communities WHERE community_id = ?", Integer.class, two.getId());
+
+        mvc.perform(get("/api/v1/sharings/" + inA).with(as("a")))
+            .andExpect(jsonPath("$.refs.length()").value(3))
+            .andExpect(jsonPath("$.refs[0].book").value("dt"))
+            .andExpect(jsonPath("$.refs[0].verseEnd").value(9))
+            .andExpect(jsonPath("$.refs[1].verseEnd").value(4))      // 한 절이면 끝이 시작과 같다
+            .andExpect(jsonPath("$.refs[2].kind").value("reading_day"))
+            .andExpect(jsonPath("$.refs[2].date").value("2027-01-04"))
+            .andExpect(jsonPath("$.refs[2].planTitle").value("시험 읽기표"));
+        mvc.perform(get("/api/v1/sharings").param("communityId", "" + one.getId()).with(as("a")))
+            .andExpect(jsonPath("$.sharings[0].refs.length()").value(3));
+
+        // 고치면 이 방의 글만 통째로 바뀐다. refs를 빼면 그대로다.
+        mvc.perform(patch("/api/v1/sharings/" + inA).with(as("a")).with(csrf())
+                .contentType(MediaType.APPLICATION_JSON).content("{\"body\":\"고침\"}"))
+            .andExpect(status().isNoContent());
+        mvc.perform(get("/api/v1/sharings/" + inA).with(as("a"))).andExpect(jsonPath("$.refs.length()").value(3));
+        mvc.perform(patch("/api/v1/sharings/" + inA).with(as("a")).with(csrf())
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"body\":\"고침\",\"refs\":[{\"kind\":\"bible\",\"book\":\"ps\",\"chapter\":23,\"verseStart\":1}]}"))
+            .andExpect(status().isNoContent());
+        mvc.perform(get("/api/v1/sharings/" + inA).with(as("a")))
+            .andExpect(jsonPath("$.refs.length()").value(1))
+            .andExpect(jsonPath("$.refs[0].book").value("ps"));
+        mvc.perform(get("/api/v1/sharings/" + inB).with(as("a"))).andExpect(jsonPath("$.refs.length()").value(3));
+        mvc.perform(patch("/api/v1/sharings/" + inA).with(as("a")).with(csrf())
+                .contentType(MediaType.APPLICATION_JSON).content("{\"body\":\"고침\",\"refs\":[]}"))
+            .andExpect(status().isNoContent());
+        mvc.perform(get("/api/v1/sharings/" + inA).with(as("a"))).andExpect(jsonPath("$.refs.length()").value(0));
+
+        // 없는 권 · 넘는 장 · 거꾸로 된 범위 · 읽는 날이 아닌 날 · 11개는 받지 않는다.
+        for (String bad : new String[] {
+            "{\"kind\":\"bible\",\"book\":\"xx\",\"chapter\":1,\"verseStart\":1}",
+            "{\"kind\":\"bible\",\"book\":\"jn\",\"chapter\":5,\"verseStart\":1}",
+            "{\"kind\":\"bible\",\"book\":\"ps\",\"chapter\":23,\"verseStart\":3,\"verseEnd\":2}",
+            "{\"kind\":\"reading_day\",\"plan\":\"ref-plan\",\"date\":\"2027-01-05\"}",
+            "{\"kind\":\"confession\"}"}) {
+            share("a", "{\"type\":\"daily\",\"body\":\"x\",\"communityIds\":[" + one.getId() + "],\"refs\":[" + bad + "]}")
+                .andExpect(status().isBadRequest());
+        }
+        String eleven = String.join(",", java.util.Collections.nCopies(11,
+            "{\"kind\":\"bible\",\"book\":\"ps\",\"chapter\":1,\"verseStart\":1}"));
+        share("a", "{\"type\":\"daily\",\"body\":\"x\",\"communityIds\":[" + one.getId() + "],\"refs\":[" + eleven + "]}")
+            .andExpect(status().isBadRequest())
+            .andExpect(jsonPath("$.error.message").value("말씀은 10개까지 붙일 수 있어요."));
+    }
 }

@@ -1,3 +1,5 @@
+import { getBook } from "./books";
+
 /**
  * 절의 전역 식별자.
  *
@@ -25,5 +27,24 @@ export function parseVerseId(id: VerseId): {
 export function compareVerseIds(a: VerseId, b: VerseId): number {
   const left = parseVerseId(a);
   const right = parseVerseId(b);
-  return left.chapterNum - right.chapterNum || left.verseNum - right.verseNum;
+  // 성경 리더는 한 권만 보여 주지만, 챌린지 하루 화면은 여러 권을 한 화면에 이어 붙인다.
+  const byBook = left.book === right.book ? 0 : (getBook(left.book)?.order ?? 0) - (getBook(right.book)?.order ?? 0);
+  return byBook || left.chapterNum - right.chapterNum || left.verseNum - right.verseNum;
+}
+
+/** 절 줄의 DOM id. 딱지로 들어올 때(`?v=`) 그 절로 스크롤하는 데 쓴다. */
+export function verseElementId(id: VerseId): string {
+  return `v-${id}`;
+}
+
+/**
+ * 주소의 `?v=` 값. `4-9`는 4~9절, `16`은 16절 하나. 틀린 값이면 null이다 — 그냥 장의 처음으로 간다.
+ */
+export function parseVerseRange(value: string | string[] | undefined): { start: number; end: number } | null {
+  if (typeof value !== "string") return null;
+  const match = /^(\d{1,3})(?:-(\d{1,3}))?$/.exec(value);
+  if (!match) return null;
+  const start = Number(match[1]);
+  const end = match[2] ? Number(match[2]) : start;
+  return start >= 1 && end >= start ? { start, end } : null;
 }

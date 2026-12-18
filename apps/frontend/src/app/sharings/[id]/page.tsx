@@ -13,8 +13,6 @@ type PageProps = { params: Promise<{ id: string }>; searchParams: Promise<{ comm
 
 export const metadata: Metadata = { title: "나눔 | 만나" };
 
-const TYPE_LABEL = { daily: "일상 나눔", scripture: "성경 나눔" } as const;
-
 /**
  * 나눔 상세. 현재 공동체 멤버에게 본문 아래 반응·댓글을 보여 준다.
  * 볼 수 없는 나눔이면 404다 — 존재를 알리지 않는다(D-1707과 같은 규칙).
@@ -30,7 +28,7 @@ export default async function SharingPage({ params, searchParams }: PageProps) {
 
   return (
     <AppShell
-      topBar={<MainTopBar icon="/mascot/together.png" title={TYPE_LABEL[sharing.type]} />}
+      topBar={<MainTopBar icon="/mascot/together.png" title="공동체 나눔" />}
       className="flex flex-col"
     >
       <div className="mx-4">

@@ -1,5 +1,15 @@
 # API 명세서
 
+## 나눔 말씀 딱지 (2026-12-18)
+
+`POST /sharings`와 `PATCH /sharings/{id}` 본문에 `refs`를, 나눔 응답(`GET /sharings?communityId=` · `GET /sharings/{id}`)에 `refs`를 더한다.
+
+- 요청 한 줄: `{ kind: "bible", book: "dt", chapter: 6, verseStart: 4, verseEnd: 9 }`(`verseEnd` 생략 시 한 절) 또는 `{ kind: "reading_day", plan: "sigwang-2027", date: "2027-01-04" }`.
+- 응답 한 줄: 위 필드에 `planTitle`(챌린지 날 딱지의 읽기표 제목)이 더해지고, 쓰지 않는 필드는 `null`. `verseEnd`는 늘 채워진다.
+- 최대 10개, 순서가 보이는 순서다. 넘으면 400 `말씀은 10개까지 붙일 수 있어요.` 없는 권 · 넘는 장 · 거꾸로 된 범위 · 176절 초과 · 읽는 날이 아닌 날 · 모르는 `kind`는 400 `붙인 말씀을 확인해 주세요.`
+- `POST`에서 생략하면 딱지 없음. `PATCH`에서 생략(`null`)하면 그대로, 목록이면 통째로 바꾼다(빈 목록 = 전부 빼기) — 사진과 같은 규칙.
+- 여러 방에 올리면 방마다 같은 딱지를 따로 가진다.
+
 ## 성경읽기 챌린지 Reading (2026-12-14)
 
 날짜는 모두 KST `YYYY-MM-DD`다. **GET은 로그인 없이 열려 있고** 그때 `me`는 `null`, `readers`는 빈 배열이다. 쓰기는 로그인과 CSRF 토큰이 필요하다.

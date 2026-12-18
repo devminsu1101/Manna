@@ -2,6 +2,8 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 
 import { getReadingDay, getReadingPlan } from "@/features/reading/api";
+import { VerseList } from "@/features/bible/components/VerseList";
+import { VerseSelectionProvider } from "@/features/bible/components/VerseSelectionProvider";
 import { ReadingDayView } from "@/features/reading/components/ReadingDayView";
 import { formatDay, kstToday } from "@/features/reading/dates";
 import { loadPassage } from "@/features/reading/passages";
@@ -38,6 +40,8 @@ export default async function ReadingDayPage({ params }: PageProps) {
   const pendingDates = plan.days.filter((one) => one <= today && one !== day.date && !plan.completedDates.includes(one));
 
   return (
+    // key: 날짜를 넘기면 칠한 절을 비운다. 같은 자리의 페이지라 그냥 두면 선택이 다음 날로 딸려 간다.
+    <VerseSelectionProvider key={day.date}>
     <ReadingDayView
       plan={{ slug: plan.slug, title: plan.title, startsOn: plan.startsOn }}
       date={day.date}
@@ -74,20 +78,14 @@ export default async function ReadingDayPage({ params }: PageProps) {
               <h3 className="mt-6 mb-2 px-4 text-sm font-semibold text-foreground/60">
                 {passage.bookName} {chapter.chapterNum}장
               </h3>
-              <ol className="flex flex-col gap-1 text-base leading-relaxed">
-                {chapter.verses.map((verse) => (
-                  <li key={verse.verseNum} className="flex gap-3 px-4 py-1">
-                    <span className="min-w-6 shrink-0 pt-1 text-xs tabular-nums text-foreground">
-                      {verse.endVerseNum ? `${verse.verseNum}-${verse.endVerseNum}` : verse.verseNum}
-                    </span>
-                    <span className="flex-1 text-foreground">{verse.text}</span>
-                  </li>
-                ))}
-              </ol>
+              {/* 성경 리더와 같은 절 줄이다 — 눌러 칠하고, 아래 바로 복사한다. 나누기는 없다(읽다가 떠나지 않게).
+                  칠한 절은 다 읽은 뒤 완료 시트의 나누기가 이어받는다. */}
+              <VerseList book={passage.book} chapterNum={chapter.chapterNum} verses={chapter.verses} />
             </div>
           )))}
         </section>
       ))}
     </ReadingDayView>
+    </VerseSelectionProvider>
   );
 }

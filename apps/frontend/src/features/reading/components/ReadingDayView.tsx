@@ -8,6 +8,10 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react
 
 import { Button } from "@/components/ui/button";
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet";
+import { CopyVerseButton } from "@/features/bible/components/CopyVerseButton";
+import { useVerseSelectionStore } from "@/features/bible/components/VerseSelectionProvider";
+import { groupPassages } from "@/features/bible/copy-text";
+import { composeWithRefs, passageRef, type SharingRef } from "@/features/sharing/refs";
 import { apiFetch } from "@/lib/api";
 import { cn } from "@/lib/utils";
 import { formatDay, formatFullDate } from "../dates";
@@ -62,6 +66,7 @@ export function ReadingDayView({
   initialJoined, initialRemindAt, initialCompleted, readers, pendingDates, days, completedDates, children,
 }: Props) {
   const router = useRouter();
+  const selection = useVerseSelectionStore();
   const content = useRef<HTMLDivElement>(null);
   const touch = useRef<{ x: number; y: number } | null>(null);
 
@@ -206,6 +211,18 @@ export function ReadingDayView({
     router.refresh();
   }
 
+  /**
+   * 완료 시트의 나누기. 이 날 딱지를 맨 앞에 두고, 읽으며 칠해 둔 절을 덩어리마다 딱지로 잇는다.
+   * 10개를 넘겨도 여기서 자르지 않는다 — 작성 화면이 몇 개를 빼야 하는지 알려 준다.
+   */
+  function share() {
+    const refs: SharingRef[] = [
+      { kind: "reading_day", plan: plan.slug, date },
+      ...groupPassages(selection.verses()).map(passageRef),
+    ];
+    leaveResult(composeWithRefs(refs));
+  }
+
   const behind = progress ? progress.dueDays - progress.completedDays : 0;
   const stillPending = pendingDates.filter((one) => one !== date);
 
@@ -245,12 +262,16 @@ export function ReadingDayView({
 
         <div className="mt-10 px-4">
           {completed ? (
-            <div className="flex items-center justify-between gap-3 rounded-2xl bg-tone-surface px-5 py-4">
-              <span className="flex items-center gap-2 text-base font-bold text-foreground">
-                <Check aria-hidden className="size-5" /> 이 날 분량을 다 읽었어요
-              </span>
-              <Button variant="ghost" size="sm" disabled={busy} onClick={undo}>취소</Button>
-            </div>
+            <>
+              <div className="flex items-center justify-between gap-3 rounded-2xl bg-tone-surface px-5 py-4">
+                <span className="flex items-center gap-2 text-base font-bold text-foreground">
+                  <Check aria-hidden className="size-5" /> 이 날 분량을 다 읽었어요
+                </span>
+                <Button variant="ghost" size="sm" disabled={busy} onClick={undo}>취소</Button>
+              </div>
+              {/* 다 읽은 날은 팝업을 닫은 뒤에도, 나중에 다시 와서도 바로 나눌 수 있다. */}
+              <Button variant="cool" size="block" className="mt-3" onClick={share}>이 날 말씀 나누기</Button>
+            </>
           ) : !loggedIn ? (
             <Button asChild variant="cool" size="block">
               <Link href="/login">로그인하고 챌린지 참여하기</Link>
@@ -271,6 +292,10 @@ export function ReadingDayView({
           )}
         </div>
       </div>
+
+      {/* 절을 칠하면 진행도 바로 위에 해제 · 복사가 뜬다(navHidden=false의 높이가 진행도 바와 맞는다).
+          '다 읽었어요'는 본문 끝의 버튼이라 겹치지 않는다. */}
+      <CopyVerseButton navHidden={false} />
 
       {/* 오늘 진행도. 본문 위에 떠 있고, 번호를 누르면 그 칼럼으로 간다. */}
       <nav aria-label="오늘 진행도" className="fixed inset-x-0 bottom-0 z-30 border-t border-border bg-background px-6 pt-3 pb-6">
@@ -335,7 +360,9 @@ export function ReadingDayView({
               <ReadingDayStrip days={days} completedDates={[...completedDates, date]} today={today} className="mt-2" />
             </div>
           )}
-          <Button variant="cool" size="block" className="mt-6" onClick={() => leaveResult("/bible")}>성경으로 돌아가기</Button>
+          {/* 다 읽은 직후가 나눔으로 이어지기 가장 좋은 때라 나누기가 주 버튼이다. 돌아가기는 그 아래. */}
+          <Button variant="cool" size="block" className="mt-6" onClick={share}>이 날 말씀 나누기</Button>
+          <Button variant="outline" size="block" className="mt-2" onClick={() => leaveResult("/bible")}>성경으로 돌아가기</Button>
           {stillPending.length > 0 && (
             <Button variant="ghost" size="block" className="mt-2" onClick={() => leaveResult(`/bible/reading/${plan.slug}/${stillPending[0]}`)}>
               밀린 날 읽기 · {formatDay(stillPending[0])}

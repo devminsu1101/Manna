@@ -29,7 +29,7 @@ export function ReaderChrome({ nav }: { nav: React.ReactNode }) {
           좌하단 이전 / 우하단 다음 / 가운데 복사·해제 / 아래 네비 — 전부 같은 200ms로
           함께 움직인다. */}
       <JumpNavButtons navHidden={hidden} />
-      <CopyVerseButton navHidden={hidden} />
+      <CopyVerseButton navHidden={hidden} shareable />
       <div
         className={cn(
           "fixed inset-x-0 bottom-0 z-30 transition-transform duration-200",

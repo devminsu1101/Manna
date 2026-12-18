@@ -1,6 +1,7 @@
 import { PhotoStrip } from "./PhotoStrip";
 import { SharingActionsMenu } from "./SharingActionsMenu";
 import { SharingCounts } from "./SharingCounts";
+import { SharingRefList } from "./SharingRefList";
 import Image from "next/image";
 import Link from "next/link";
 
@@ -29,7 +30,7 @@ export function SharingArticle({ sharing, profileHref, preview = false }: {
 
   return (
     <article className="min-w-0 py-5">
-      <div className="mb-3 flex items-center justify-between gap-2">
+      <div className="mb-5 flex items-center justify-between gap-2">
       <Link
         href={profileHref}
         aria-label={preview ? `${sharing.author.name}님의 나눔 보기` : `${sharing.author.name}님의 기도제목 보기`}
@@ -65,6 +66,8 @@ export function SharingArticle({ sharing, profileHref, preview = false }: {
           {body}
         </Link>
       ) : body}
+      {/* 말씀 딱지는 본문 끝, 하트 · 댓글 위의 가로선 앞이다. 여러 글이 보이는 피드에서는 숨긴다. */}
+      {!preview && <SharingRefList refs={sharing.refs ?? []} className="mt-5" />}
       {preview &&<SharingCounts key={`${sharing.reactionCount}:${sharing.hearted}`} sharing={sharing} />}
     </article>
   );
