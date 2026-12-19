@@ -569,7 +569,8 @@ class SharingApiTests {
 
         String refs = "[{\"kind\":\"bible\",\"book\":\"dt\",\"chapter\":6,\"verseStart\":4,\"verseEnd\":9},"
             + "{\"kind\":\"bible\",\"book\":\"re\",\"chapter\":21,\"verseStart\":4},"
-            + "{\"kind\":\"reading_day\",\"plan\":\"ref-plan\",\"date\":\"2027-01-04\"}]";
+            + "{\"kind\":\"reading_day\",\"plan\":\"ref-plan\",\"date\":\"2027-01-04\"},"
+            + "{\"kind\":\"catechism\",\"doc\":\"heidelberg\",\"questionStart\":12,\"questionEnd\":15}]";
         String res = share("a", "{\"type\":\"daily\",\"body\":\"말씀\",\"communityIds\":[" + one.getId() + "," + two.getId()
                 + "],\"refs\":" + refs + "}")
             .andExpect(status().isCreated()).andReturn().getResponse().getContentAsString();
@@ -578,21 +579,25 @@ class SharingApiTests {
             "SELECT sharing_id FROM sharing_communities WHERE community_id = ?", Integer.class, two.getId());
 
         mvc.perform(get("/api/v1/sharings/" + inA).with(as("a")))
-            .andExpect(jsonPath("$.refs.length()").value(3))
+            .andExpect(jsonPath("$.refs.length()").value(4))
             .andExpect(jsonPath("$.refs[0].book").value("dt"))
             .andExpect(jsonPath("$.refs[0].verseEnd").value(9))
             .andExpect(jsonPath("$.refs[1].verseEnd").value(4))      // 한 절이면 끝이 시작과 같다
             .andExpect(jsonPath("$.refs[2].kind").value("reading_day"))
             .andExpect(jsonPath("$.refs[2].date").value("2027-01-04"))
-            .andExpect(jsonPath("$.refs[2].planTitle").value("시험 읽기표"));
+            .andExpect(jsonPath("$.refs[2].planTitle").value("시험 읽기표"))
+            .andExpect(jsonPath("$.refs[3].kind").value("catechism"))
+            .andExpect(jsonPath("$.refs[3].doc").value("heidelberg"))
+            .andExpect(jsonPath("$.refs[3].questionStart").value(12))
+            .andExpect(jsonPath("$.refs[3].questionEnd").value(15));
         mvc.perform(get("/api/v1/sharings").param("communityId", "" + one.getId()).with(as("a")))
-            .andExpect(jsonPath("$.sharings[0].refs.length()").value(3));
+            .andExpect(jsonPath("$.sharings[0].refs.length()").value(4));
 
         // 고치면 이 방의 글만 통째로 바뀐다. refs를 빼면 그대로다.
         mvc.perform(patch("/api/v1/sharings/" + inA).with(as("a")).with(csrf())
                 .contentType(MediaType.APPLICATION_JSON).content("{\"body\":\"고침\"}"))
             .andExpect(status().isNoContent());
-        mvc.perform(get("/api/v1/sharings/" + inA).with(as("a"))).andExpect(jsonPath("$.refs.length()").value(3));
+        mvc.perform(get("/api/v1/sharings/" + inA).with(as("a"))).andExpect(jsonPath("$.refs.length()").value(4));
         mvc.perform(patch("/api/v1/sharings/" + inA).with(as("a")).with(csrf())
                 .contentType(MediaType.APPLICATION_JSON)
                 .content("{\"body\":\"고침\",\"refs\":[{\"kind\":\"bible\",\"book\":\"ps\",\"chapter\":23,\"verseStart\":1}]}"))
@@ -600,18 +605,21 @@ class SharingApiTests {
         mvc.perform(get("/api/v1/sharings/" + inA).with(as("a")))
             .andExpect(jsonPath("$.refs.length()").value(1))
             .andExpect(jsonPath("$.refs[0].book").value("ps"));
-        mvc.perform(get("/api/v1/sharings/" + inB).with(as("a"))).andExpect(jsonPath("$.refs.length()").value(3));
+        mvc.perform(get("/api/v1/sharings/" + inB).with(as("a"))).andExpect(jsonPath("$.refs.length()").value(4));
         mvc.perform(patch("/api/v1/sharings/" + inA).with(as("a")).with(csrf())
                 .contentType(MediaType.APPLICATION_JSON).content("{\"body\":\"고침\",\"refs\":[]}"))
             .andExpect(status().isNoContent());
         mvc.perform(get("/api/v1/sharings/" + inA).with(as("a"))).andExpect(jsonPath("$.refs.length()").value(0));
 
-        // 없는 권 · 넘는 장 · 거꾸로 된 범위 · 읽는 날이 아닌 날 · 11개는 받지 않는다.
+        // 없는 권 · 넘는 장 · 거꾸로 된 범위 · 읽는 날이 아닌 날 · 없는 문서 · 넘는 문 · 11개는 받지 않는다.
         for (String bad : new String[] {
             "{\"kind\":\"bible\",\"book\":\"xx\",\"chapter\":1,\"verseStart\":1}",
             "{\"kind\":\"bible\",\"book\":\"jn\",\"chapter\":5,\"verseStart\":1}",
             "{\"kind\":\"bible\",\"book\":\"ps\",\"chapter\":23,\"verseStart\":3,\"verseEnd\":2}",
             "{\"kind\":\"reading_day\",\"plan\":\"ref-plan\",\"date\":\"2027-01-05\"}",
+            "{\"kind\":\"catechism\",\"doc\":\"westminster\",\"questionStart\":1}",
+            "{\"kind\":\"catechism\",\"doc\":\"heidelberg\",\"questionStart\":129,\"questionEnd\":130}",
+            "{\"kind\":\"catechism\",\"doc\":\"heidelberg\",\"questionStart\":15,\"questionEnd\":12}",
             "{\"kind\":\"confession\"}"}) {
             share("a", "{\"type\":\"daily\",\"body\":\"x\",\"communityIds\":[" + one.getId() + "],\"refs\":[" + bad + "]}")
                 .andExpect(status().isBadRequest());

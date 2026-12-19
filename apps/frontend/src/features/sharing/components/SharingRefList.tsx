@@ -1,8 +1,9 @@
-import { BookOpen, CalendarCheck, ChevronRight } from "lucide-react";
+import { ChevronRight } from "lucide-react";
 import Link from "next/link";
 
 import { cn } from "@/lib/utils";
 import { refHref, refLabel, type SharingRef } from "../refs";
+import { refIcon } from "./ref-icon";
 
 /**
  * 나눔 끝의 말씀 딱지. 책 끝의 참고처럼 본문보다 작고 연하게, 한 줄에 하나씩 둔다.
@@ -14,7 +15,7 @@ export function SharingRefList({ refs, className }: { refs: SharingRef[]; classN
   return (
     <ul aria-label="붙인 말씀" className={cn("flex flex-col", className)}>
       {refs.map((ref, index) => {
-        const Icon = ref.kind === "reading_day" ? CalendarCheck : BookOpen;
+        const Icon = refIcon(ref);
         return (
           <li key={index}>
             <Link

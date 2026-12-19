@@ -17,13 +17,15 @@ import org.springframework.stereotype.Component;
  * 나눔 딱지(sharing_refs). 나눔 끝에 붙는 참고 목록이고, 화면은 딱지를 눌러 그 자리로 간다.
  *
  * <p>엔티티 없이 JDBC로 다룬다 — 글마다 통째로 바꾸는 작은 목록이고, 읽기 챌린지 쪽과 같은 방식이다.
- * 딱지는 두 종류다. {@code bible}은 한 장 안의 절 범위, {@code reading_day}는 읽기 챌린지의 하루.
+ * 딱지는 세 종류다. {@code bible}은 한 장 안의 절 범위, {@code reading_day}는 읽기 챌린지의 하루,
+ * {@code catechism}은 신앙고백 문서의 문 범위(하이델베르크 요리문답 12–15문).
  */
 @Component
 public class SharingRefs {
 
     public static final String BIBLE = "bible";
     public static final String READING_DAY = "reading_day";
+    public static final String CATECHISM = "catechism";
     public static final int MAX = 10;
 
     private final JdbcTemplate jdbc;
@@ -34,15 +36,15 @@ public class SharingRefs {
         this.named = named;
     }
 
-    /** 요청 한 줄. kind에 따라 앞의 넷(bible) 또는 뒤의 둘(reading_day)만 쓴다. */
+    /** 요청 한 줄. kind에 따라 넷(bible) · 둘(reading_day) · 셋(catechism)만 쓴다. */
     public record Input(
             String kind, String book, Integer chapter, Integer verseStart, Integer verseEnd,
-            String plan, String date) {}
+            String plan, String date, String doc, Integer questionStart, Integer questionEnd) {}
 
     /** 응답 한 줄. planTitle은 reading_day 딱지의 이름표("시광 성경읽기")다. */
     public record Ref(
             String kind, String book, Integer chapter, Integer verseStart, Integer verseEnd,
-            String plan, String date, String planTitle) {}
+            String plan, String date, String planTitle, String doc, Integer questionStart, Integer questionEnd) {}
 
     /** 받은 목록을 검사한다. 빈 목록은 딱지 없음이다. 틀린 줄이 하나라도 있으면 400. */
     public List<Input> validate(List<Input> refs) {
@@ -60,7 +62,7 @@ public class SharingRefs {
                         || start == null || start < 1 || end < start || end > BibleBooks.MAX_VERSE) {
                     throw badRef();
                 }
-                out.add(new Input(BIBLE, ref.book(), ref.chapter(), start, end, null, null));
+                out.add(new Input(BIBLE, ref.book(), ref.chapter(), start, end, null, null, null, null, null));
             } else if (READING_DAY.equals(ref.kind())) {
                 LocalDate date = parseDate(ref.date());
                 // 읽는 날이어야 한다 — 행이 있는 날짜가 곧 읽는 날이다(주말은 없다).
@@ -69,7 +71,13 @@ public class SharingRefs {
                         + " WHERE r.slug = ? AND p.read_on = ?)",
                     Boolean.class, ref.plan(), date);
                 if (!Boolean.TRUE.equals(day)) throw badRef();
-                out.add(new Input(READING_DAY, null, null, null, null, ref.plan(), date.toString()));
+                out.add(new Input(READING_DAY, null, null, null, null, ref.plan(), date.toString(), null, null, null));
+            } else if (CATECHISM.equals(ref.kind())) {
+                Integer count = ref.doc() == null ? null : CreedDocs.QUESTIONS.get(ref.doc());
+                Integer start = ref.questionStart();
+                Integer end = ref.questionEnd() == null ? start : ref.questionEnd();
+                if (count == null || start == null || start < 1 || end < start || end > count) throw badRef();
+                out.add(new Input(CATECHISM, null, null, null, null, null, null, ref.doc(), start, end));
             } else {
                 throw badRef();
             }
@@ -83,10 +91,10 @@ public class SharingRefs {
         for (int i = 0; i < refs.size(); i++) {
             Input r = refs.get(i);
             jdbc.update(
-                "INSERT INTO sharing_refs (sharing_id, position, kind, book, chapter, verse_start, verse_end, plan_slug, read_on)"
-                    + " VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                "INSERT INTO sharing_refs (sharing_id, position, kind, book, chapter, verse_start, verse_end, plan_slug, read_on,"
+                    + " doc, question_start, question_end) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
                 sharingId, i, r.kind(), r.book(), r.chapter(), r.verseStart(), r.verseEnd(), r.plan(),
-                r.date() == null ? null : LocalDate.parse(r.date()));
+                r.date() == null ? null : LocalDate.parse(r.date()), r.doc(), r.questionStart(), r.questionEnd());
         }
     }
 
@@ -95,7 +103,8 @@ public class SharingRefs {
         Map<Integer, List<Ref>> byId = new HashMap<>();
         if (sharingIds.isEmpty()) return byId;
         named.query(
-            "SELECT f.sharing_id, f.kind, f.book, f.chapter, f.verse_start, f.verse_end, f.plan_slug, f.read_on, r.title"
+            "SELECT f.sharing_id, f.kind, f.book, f.chapter, f.verse_start, f.verse_end, f.plan_slug, f.read_on, r.title,"
+                + " f.doc, f.question_start, f.question_end"
                 + " FROM sharing_refs f LEFT JOIN reading_plans r ON r.slug = f.plan_slug"
                 + " WHERE f.sharing_id IN (:ids) ORDER BY f.sharing_id, f.position",
             new MapSqlParameterSource("ids", sharingIds),
@@ -106,7 +115,10 @@ public class SharingRefs {
                     rs.getObject("chapter", Integer.class),
                     rs.getObject("verse_start", Integer.class),
                     rs.getObject("verse_end", Integer.class),
-                    rs.getString("plan_slug"), readOn == null ? null : readOn.toString(), rs.getString("title")));
+                    rs.getString("plan_slug"), readOn == null ? null : readOn.toString(), rs.getString("title"),
+                    rs.getString("doc"),
+                    rs.getObject("question_start", Integer.class),
+                    rs.getObject("question_end", Integer.class)));
             });
         return byId;
     }

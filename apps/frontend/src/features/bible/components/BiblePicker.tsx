@@ -14,56 +14,13 @@ import {
   SheetTrigger,
 } from "@/components/ui/sheet";
 import { cn } from "@/lib/utils";
+import { QuestionStep } from "@/features/creeds/components/QuestionGrid";
+import { creedPath, CREED_DOCS, type CreedSlug } from "@/features/creeds/docs";
 import { books, LAST_OLD_TESTAMENT_ORDER } from "../books";
 import { pushJump } from "../jump-history";
 import type { Book } from "../types";
+import { centerInScrollArea } from "./center-in-scroll-area";
 import { useCurrentChapterStore } from "./CurrentChapterProvider";
-
-/**
- * ScrollArea 안에서 el이 세로 가운데 오도록 스크롤한다. 열릴 때 한 번만 부른다.
- *
- * `scrollIntoView`를 쓰지 않는 이유가 둘이다.
- *  1. 시트 진입 애니메이션이 translate 키프레임이다. 움직이는 요소에 scrollIntoView를 걸면
- *     조상까지 스크롤시켜 **뒤에 있는 성경 본문이 딸려 움직인다.**
- *  2. 스크롤 노드는 Radix Viewport인데, 그 안의 컨텐츠 div가 `display:table`이라 offsetTop
- *     계산이 통상적으로 동작하지 않는다.
- *
- * 그래서 rect 차분으로 직접 잰다. 두 rect가 같은 translate를 받으므로 애니메이션 중에도
- * 차분은 정확하다. scrollTop은 브라우저가 알아서 클램프하므로 범위 검사도 필요 없다.
- *
- * 스크롤 노드를 **대상에서 위로 찾아 올라가** 잡는다. ScrollArea에 ref를 걸어 내려가는 길도
- * 있지만, 그건 우리 래퍼가 `{...props}`로 흘리는 ref가 Radix Root까지, 거기서 다시 DOM까지
- * 닿는다는 두 단계 가정 위에 선다. 어긋나면 예외 없이 **조용히 아무 일도 안 일어난다**.
- * closest는 대상이 뷰포트 안에 있다는 사실 하나만 쓴다.
- *
- * **두 번 시도하는 이유 — 마운트 직후엔 뷰포트가 아직 스크롤되지 않는다.**
- * Radix는 Viewport에 `overflowY: scrollbarYEnabled ? "scroll" : "hidden"`을 준다. 그리고
- * 그 플래그를 켜는 건 `ScrollAreaScrollbar`의 **passive `useEffect`** 다
- * (`@radix-ui/react-scroll-area` index.mjs:150). 순서가 이렇게 된다:
- *
- *   첫 렌더(overflow:hidden) → layout effect(여기) → passive effect(플래그 on) → 재렌더(overflow:scroll)
- *
- * 즉 layout effect 시점에는 아직 `overflow:hidden`이고, **스크롤 불가한 요소의 scrollTop은
- * 0으로 조용히 클램프된다.** 예외도 경고도 없이 "가운데 정렬만 안 되는" 상태가 된다.
- * 그래서 다음 프레임에 한 번 더 건다 — 그때는 재렌더가 끝나 있다.
- *
- * 보정이 **상대값**이라 두 번 불러도 안전하다. 첫 번째가 성공했으면 두 번째는 차분이 0이라
- * 아무것도 하지 않는다. 목록 맨 앞/뒤라 가운데로 못 가는 경우도 마찬가지로 클램프될 뿐이다.
- */
-export function centerInScrollArea(el: HTMLElement | null): () => void {
-  const viewport = el?.closest<HTMLElement>("[data-radix-scroll-area-viewport]");
-  if (!el || !viewport) return () => {};
-
-  const apply = () => {
-    const view = viewport.getBoundingClientRect();
-    const target = el.getBoundingClientRect();
-    viewport.scrollTop += target.top - view.top - (view.height - target.height) / 2;
-  };
-
-  apply();
-  const raf = requestAnimationFrame(apply);
-  return () => cancelAnimationFrame(raf);
-}
 
 /**
  * 헤더의 "시편 43장"을 눌러 여는 권/장 선택 시트.
@@ -83,8 +40,8 @@ export function BiblePicker({ bookName, bookAbbrev }: { bookName: string; bookAb
 
   const router = useRouter();
   const [open, setOpen] = useState(false);
-  // 어느 권의 장을 고르는 중인가. null이면 권 목록 단계다.
-  const [picking, setPicking] = useState<Book | null>(null);
+  // 어느 권의 장을 고르는 중인가. null이면 권 목록 단계다. 신앙고백서를 고르면 그 문서의 문 단계다.
+  const [picking, setPicking] = useState<Book | { creed: CreedSlug } | null>(null);
 
   // 시트를 닫을 때 단계를 초기화한다. 열어 둔 채로 되돌리면 다음에 열었을 때
   // 엉뚱하게 장 그리드부터 보인다.
@@ -137,7 +94,16 @@ export function BiblePicker({ bookName, bookAbbrev }: { bookName: string; bookAb
         className="gap-0 p-0 data-[side=bottom]:h-[85dvh]"
         showCloseButton={false}
       >
-        {picking ? (
+        {picking && "creed" in picking ? (
+          <QuestionStep
+            title={CREED_DOCS[picking.creed].title}
+            onBack={() => setPicking(null)}
+            onPick={(num) => {
+              change(false);
+              router.push(creedPath(picking.creed, num));
+            }}
+          />
+        ) : picking ? (
           <ChapterStep
             book={picking}
             // 다른 권을 고르는 중이면 짚어 줄 "현재 장"이 없다.
@@ -146,7 +112,7 @@ export function BiblePicker({ bookName, bookAbbrev }: { bookName: string; bookAb
             onPick={pick}
           />
         ) : (
-          <BookStep currentAbbrev={bookAbbrev} onPick={setPicking} />
+          <BookStep currentAbbrev={bookAbbrev} onPick={setPicking} onPickCreed={(creed) => setPicking({ creed })} />
         )}
       </SheetContent>
     </Sheet>
@@ -165,16 +131,23 @@ export function BiblePicker({ bookName, bookAbbrev }: { bookName: string; bookAb
  */
 export function BookStep({
   currentAbbrev,
+  currentCreed,
   onPick,
+  onPickCreed,
 }: {
   /** 지금 읽는 권. 나눔의 말씀 붙이기처럼 읽는 권이 없는 곳에서는 비운다. */
   currentAbbrev?: string;
+  /** 지금 읽는 신앙고백 문서(요리문답 리더에서 열었을 때). */
+  currentCreed?: CreedSlug;
   onPick: (book: Book) => void;
+  onPickCreed: (creed: CreedSlug) => void;
 }) {
   const [query, setQuery] = useState("");
   // 66개뿐이라 디바운스도 메모도 필요 없다. 매 입력마다 훑어도 공짜다.
   const q = query.trim();
   const matched = q ? books.filter((b) => b.name.includes(q)) : books;
+  // 신앙고백 문서는 요한계시록 아래에 따로 묶는다(사용자 결정). 검색에도 걸린다.
+  const creeds = Object.values(CREED_DOCS).filter((doc) => !q || doc.title.includes(q));
 
   const currentRef = useRef<HTMLButtonElement>(null);
 
@@ -188,7 +161,7 @@ export function BookStep({
   return (
     <>
       <SheetHeader className="border-b border-border">
-        <SheetTitle>성경 선택</SheetTitle>
+        <SheetTitle>성경 및 신앙고백서 선택</SheetTitle>
         <div className="relative mt-2">
           <Search
             className="pointer-events-none absolute start-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground"
@@ -198,8 +171,8 @@ export function BookStep({
             type="search"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
-            placeholder="권 이름 검색"
-            aria-label="권 이름 검색"
+            placeholder="이름 검색"
+            aria-label="권 · 문서 이름 검색"
             className={cn(
               "h-10 w-full rounded-lg border border-border bg-background ps-9 pe-3 text-base",
               "placeholder:text-muted-foreground/60",
@@ -210,7 +183,7 @@ export function BookStep({
       </SheetHeader>
 
       <ScrollArea className="min-h-0 flex-1">
-        {matched.length === 0 ? (
+        {matched.length === 0 && creeds.length === 0 ? (
           <p className="px-4 py-10 text-center text-sm text-muted-foreground">
             {q}에 해당하는 권이 없습니다.
           </p>
@@ -265,6 +238,38 @@ export function BookStep({
                 </button>
               </li>
             ))}
+            {creeds.map((doc, i) => {
+              const current = doc.slug === currentCreed;
+              return (
+                <li key={doc.slug}>
+                  {/* 묶는 말은 대문 카드와 같다 — '신앙고백서'는 웨스트민스터 문서의 이름과 겹친다. */}
+                  {!q && i === 0 && (
+                    <p className="px-3 pt-4 pb-1 text-xs font-bold text-muted-foreground/70">신앙고백과 요리문답</p>
+                  )}
+                  <button
+                    ref={current ? currentRef : undefined}
+                    type="button"
+                    onClick={() => onPickCreed(doc.slug)}
+                    aria-current={current ? "true" : undefined}
+                    className={cn(
+                      "flex w-full items-center justify-between rounded-lg px-3 py-2.5 text-start",
+                      "hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none",
+                      current && "bg-highlight",
+                    )}
+                  >
+                    <span className={cn("text-base text-foreground", current && "font-bold")}>{doc.title}</span>
+                    <span className="flex items-center gap-2">
+                      {current && (
+                        <span className="rounded-full bg-secondary px-2 py-0.5 text-xs text-secondary-foreground">
+                          읽는 중
+                        </span>
+                      )}
+                      <span className="text-xs text-muted-foreground">{doc.questionCount}문</span>
+                    </span>
+                  </button>
+                </li>
+              );
+            })}
           </ul>
         )}
       </ScrollArea>

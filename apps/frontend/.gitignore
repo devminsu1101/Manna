@@ -44,3 +44,6 @@ next-env.d.ts
 /data/bible-seed.sql
 
 
+
+# 요리문답 원본 페이지 캐시 — npm run creeds:build 가 받아 둔다
+/data/raw/heidelberg/

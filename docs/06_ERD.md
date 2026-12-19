@@ -1,5 +1,11 @@
 # ERD (데이터 모델)
 
+## 나눔 말씀 딱지: 요리문답 (2026-12-19 추가)
+
+- `sharing_refs`에 `doc` · `question_start` · `question_end`를 더했다. `kind='catechism'`은 신앙고백 문서의 문 범위다. `doc`은 프론트 `features/creeds/docs.ts`의 slug이고 지금은 `heidelberg`(129문) 하나다. 한 문이면 `question_end = question_start`이다.
+- 세 종류는 `sharing_refs_shape` 제약으로 서로의 칸을 비운다.
+- 운영 적용 SQL: `apps/migrations/2026-12-19_sharing_refs_catechism.sql`(`2026-12-18_sharing_refs.sql` 다음).
+
 ## 나눔 말씀 딱지 (2026-12-18 추가)
 
 - `sharing_refs`: `(sharing_id, position)` 기본 키, `kind`, `book` · `chapter` · `verse_start` · `verse_end`, `plan_slug` · `read_on`. 나눔 끝에 붙는 참고 목록이고 `position`(0~9)이 보이는 순서다 — 한 글에 10개까지.

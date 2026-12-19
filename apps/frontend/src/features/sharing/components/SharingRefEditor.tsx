@@ -1,10 +1,11 @@
 "use client";
 
-import { BookOpen, CalendarCheck, Plus, X } from "lucide-react";
+import { Plus, X } from "lucide-react";
 import { useState } from "react";
 
 import { Button } from "@/components/ui/button";
 import { MAX_REFS, refLabel, type SharingRef } from "../refs";
+import { refIcon } from "./ref-icon";
 import { RefPickerSheet } from "./RefPickerSheet";
 
 /**
@@ -28,7 +29,7 @@ export function SharingRefEditor({
       {refs.length > 0 && (
         <ul aria-label="붙인 말씀" className="flex flex-col gap-1">
           {refs.map((ref, index) => {
-            const Icon = ref.kind === "reading_day" ? CalendarCheck : BookOpen;
+            const Icon = refIcon(ref);
             return (
               <li key={index} className="flex min-h-11 items-center gap-2 rounded-xl border border-border bg-white pl-4 pr-1 text-sm">
                 <Icon aria-hidden className="size-4 shrink-0 text-foreground/60" />

@@ -212,7 +212,9 @@
       - [x] 마이페이지 "이전 기도제목" 구역에 ＋ → `composeHref({ kind: "prayer" })`(기도제목이 골라진 + 화면) — 2026-10-20
 - [ ] 조사 · 오늘의 말씀 365일 구절 목록 (D-3612) — 인스타 연동은 안 함. 목록을 누가 고를지 정하기.
       개역개정 이용 조건 확인
-- [ ] 조사 · 신앙고백서 · 요리문답 번역본 확보 (D-3613) — 확보 후 `/creeds/{doc}/{part}`
+- [x] 하이델베르크 요리문답 (D-3613) — 2026-12-19. heidelberg-catechism.com 한국어판을 크롤링해 `/bible/creeds/heidelberg/{문}`
+      리더 · 복사 · 나눔 딱지(`kind='catechism'`). ⚠️ 이용 허락 확인 후 공개 배포
+- [ ] 도르트 신조 · 웨스트민스터 신앙고백서 번역본 확보 — 확보 후 같은 `/bible/creeds/{doc}`
 - [x] 프로필 사진 바꾸기 (D-3608 · D-3618) — 2026-10-20. **Vercel Blob(Public, ICN1)**. 마이페이지 사진을 누르면
       브라우저가 400px로 줄여 `POST /api/v1/me/photo` → Blob 업로드 → `PATCH /me { profileImageUrl }`.
       로그인 때 직접 올린 사진은 Google 사진으로 덮어쓰지 않는다

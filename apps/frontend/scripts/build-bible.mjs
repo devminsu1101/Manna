@@ -28,83 +28,11 @@ import { readFileSync, writeFileSync, mkdirSync, rmSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
+import { BOOKS } from "./bible-books.mjs";
+
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..");
 const SRC = join(ROOT, "data/raw/nkrv.json");
 const OUT = join(ROOT, "src/features/bible/data");
-
-/**
- * 원본의 한글 약어 → 앱의 abbrev / 한글 권 이름. 정경 순서대로다(배열 순서 = order).
- *
- * abbrev는 라우트 키(/bible/gn/1)라 바꾸면 기존 링크가 깨진다. 원본이 바뀌어도 그대로 둔다.
- */
-const BOOKS = [
-  { key: "창", abbrev: "gn", name: "창세기" },
-  { key: "출", abbrev: "ex", name: "출애굽기" },
-  { key: "레", abbrev: "lv", name: "레위기" },
-  { key: "민", abbrev: "nm", name: "민수기" },
-  { key: "신", abbrev: "dt", name: "신명기" },
-  { key: "수", abbrev: "js", name: "여호수아" },
-  { key: "삿", abbrev: "jud", name: "사사기" },
-  { key: "룻", abbrev: "rt", name: "룻기" },
-  { key: "삼상", abbrev: "1sm", name: "사무엘상" },
-  { key: "삼하", abbrev: "2sm", name: "사무엘하" },
-  { key: "왕상", abbrev: "1kgs", name: "열왕기상" },
-  { key: "왕하", abbrev: "2kgs", name: "열왕기하" },
-  { key: "대상", abbrev: "1ch", name: "역대상" },
-  { key: "대하", abbrev: "2ch", name: "역대하" },
-  { key: "스", abbrev: "ezr", name: "에스라" },
-  { key: "느", abbrev: "ne", name: "느헤미야" },
-  { key: "에", abbrev: "et", name: "에스더" },
-  { key: "욥", abbrev: "job", name: "욥기" },
-  { key: "시", abbrev: "ps", name: "시편" },
-  { key: "잠", abbrev: "prv", name: "잠언" },
-  { key: "전", abbrev: "ec", name: "전도서" },
-  { key: "아", abbrev: "so", name: "아가" },
-  { key: "사", abbrev: "is", name: "이사야" },
-  { key: "렘", abbrev: "jr", name: "예레미야" },
-  { key: "애", abbrev: "lm", name: "예레미야애가" },
-  { key: "겔", abbrev: "ez", name: "에스겔" },
-  { key: "단", abbrev: "dn", name: "다니엘" },
-  { key: "호", abbrev: "ho", name: "호세아" },
-  { key: "욜", abbrev: "jl", name: "요엘" },
-  { key: "암", abbrev: "am", name: "아모스" },
-  { key: "옵", abbrev: "ob", name: "오바댜" },
-  { key: "욘", abbrev: "jn", name: "요나" },
-  { key: "미", abbrev: "mi", name: "미가" },
-  { key: "나", abbrev: "na", name: "나훔" },
-  { key: "합", abbrev: "hk", name: "하박국" },
-  { key: "습", abbrev: "zp", name: "스바냐" },
-  { key: "학", abbrev: "hg", name: "학개" },
-  { key: "슥", abbrev: "zc", name: "스가랴" },
-  { key: "말", abbrev: "ml", name: "말라기" },
-  { key: "마", abbrev: "mt", name: "마태복음" },
-  { key: "막", abbrev: "mk", name: "마가복음" },
-  { key: "눅", abbrev: "lk", name: "누가복음" },
-  { key: "요", abbrev: "jo", name: "요한복음" },
-  { key: "행", abbrev: "act", name: "사도행전" },
-  { key: "롬", abbrev: "rm", name: "로마서" },
-  { key: "고전", abbrev: "1co", name: "고린도전서" },
-  { key: "고후", abbrev: "2co", name: "고린도후서" },
-  { key: "갈", abbrev: "gl", name: "갈라디아서" },
-  { key: "엡", abbrev: "eph", name: "에베소서" },
-  { key: "빌", abbrev: "ph", name: "빌립보서" },
-  { key: "골", abbrev: "cl", name: "골로새서" },
-  { key: "살전", abbrev: "1ts", name: "데살로니가전서" },
-  { key: "살후", abbrev: "2ts", name: "데살로니가후서" },
-  { key: "딤전", abbrev: "1tm", name: "디모데전서" },
-  { key: "딤후", abbrev: "2tm", name: "디모데후서" },
-  { key: "딛", abbrev: "tt", name: "디도서" },
-  { key: "몬", abbrev: "phm", name: "빌레몬서" },
-  { key: "히", abbrev: "hb", name: "히브리서" },
-  { key: "약", abbrev: "jm", name: "야고보서" },
-  { key: "벧전", abbrev: "1pe", name: "베드로전서" },
-  { key: "벧후", abbrev: "2pe", name: "베드로후서" },
-  { key: "요일", abbrev: "1jo", name: "요한일서" },
-  { key: "요이", abbrev: "2jo", name: "요한이서" },
-  { key: "요삼", abbrev: "3jo", name: "요한삼서" },
-  { key: "유", abbrev: "jd", name: "유다서" },
-  { key: "계", abbrev: "re", name: "요한계시록" },
-];
 
 /**
  * 원본의 유일한 파싱 사고.

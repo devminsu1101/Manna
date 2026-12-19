@@ -9,14 +9,21 @@ import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sh
 import { BookStep, ChapterStep } from "@/features/bible/components/BiblePicker";
 import { fetchChapter } from "@/features/bible/client";
 import type { Book, Verse } from "@/features/bible/types";
+import { QuestionGrid } from "@/features/creeds/components/QuestionGrid";
+import { CREED_DOCS } from "@/features/creeds/docs";
 import { cn } from "@/lib/utils";
-import { refLabel, type SharingRef } from "../refs";
+import { questionRef, refLabel, type SharingRef } from "../refs";
 
-type Step = { book: null } | { book: Book; chapter: null } | { book: Book; chapter: number };
+type Step =
+  | { book: null }
+  | { book: Book; chapter: null }
+  | { book: Book; chapter: number }
+  | { catechism: true };
 
 /**
  * 나눔에 말씀을 붙이는 시트. 성경 리더의 장 선택 시트와 같은 권 → 장 단계에 절 단계를 잇는다.
  * 절은 달력에서 기간을 고르듯 시작 절과 끝 절을 차례로 누른다. 한 장 안에서만 고른다.
+ * 첫 단계 목록의 요한계시록 아래에서 요리문답을 고르면 문을 같은 방식(시작 · 끝)으로 고른다.
  */
 export function RefPickerSheet({
   open,
@@ -38,8 +45,16 @@ export function RefPickerSheet({
     <Sheet open={open} onOpenChange={change}>
       {/* 높이를 직접 준다 — 이유는 BiblePicker의 같은 자리 주석. */}
       <SheetContent side="bottom" className="gap-0 p-0 data-[side=bottom]:h-[85dvh]" showCloseButton={false}>
-        {step.book === null ? (
-          <BookStep onPick={(book) => setStep({ book, chapter: null })} />
+        {"catechism" in step ? (
+          <CatechismStep
+            onBack={() => setStep({ book: null })}
+            onAdd={(ref) => {
+              onAdd(ref);
+              change(false);
+            }}
+          />
+        ) : step.book === null ? (
+          <BookStep onPick={(book) => setStep({ book, chapter: null })} onPickCreed={() => setStep({ catechism: true })} />
         ) : step.chapter === null ? (
           <ChapterStep
             book={step.book}
@@ -158,6 +173,40 @@ function VerseStep({
         {/* 성경 색(cool). 나눔 화면 위에 떠도 성경에서 고르는 단계라 리더 · 챌린지와 같은 색을 쓴다. */}
         <Button variant="cool" size="block" disabled={!ref} onClick={() => ref && onAdd(ref)}>
           {ref ? `${refLabel(ref)} 붙이기` : "절을 골라 주세요"}
+        </Button>
+      </div>
+    </>
+  );
+}
+
+/**
+ * 요리문답의 문 고르기. 절 고르기(VerseStep)와 같다 — 첫 탭이 시작, 다음 탭이 끝이다.
+ * 주일을 넘어 골라도 된다(1–2문, 12–15문처럼 주일 하나를 통째로 붙이는 일이 많다).
+ */
+function CatechismStep({ onBack, onAdd }: { onBack: () => void; onAdd: (ref: SharingRef) => void }) {
+  const doc = CREED_DOCS.heidelberg;
+  const [range, setRange] = useState<{ start: number; end: number | null } | null>(null);
+
+  const tap = (num: number) => {
+    if (!range || range.end !== null || num < range.start) setRange({ start: num, end: null });
+    else setRange({ start: range.start, end: num });
+  };
+  const end = range ? (range.end ?? range.start) : null;
+  const ref = range && end !== null ? questionRef(doc.slug, range.start, end) : null;
+
+  return (
+    <>
+      <SheetHeader className="flex-row items-center gap-1 border-b border-border">
+        <Button variant="ghost" size="icon-sm" onClick={onBack} aria-label="목록으로">
+          <ChevronLeft className="size-5" />
+        </Button>
+        <SheetTitle>{doc.title}</SheetTitle>
+      </SheetHeader>
+      <p className="px-4 pt-4 text-sm text-foreground/60">시작 문과 끝 문을 차례로 눌러 주세요.</p>
+      <QuestionGrid range={range && end !== null ? { start: range.start, end } : null} onPick={tap} />
+      <div className="border-t border-border p-4 pb-[max(1rem,env(safe-area-inset-bottom))]">
+        <Button variant="cool" size="block" disabled={!ref} onClick={() => ref && onAdd(ref)}>
+          {ref ? `${refLabel(ref)} 붙이기` : "문을 골라 주세요"}
         </Button>
       </div>
     </>

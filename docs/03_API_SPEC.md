@@ -1,5 +1,9 @@
 # API 명세서
 
+## 요리문답 (2026-12-19)
+
+- 나눔 딱지 한 줄에 `{ kind: "catechism", doc: "heidelberg", questionStart: 12, questionEnd: 15 }`을 더한다(`questionEnd`를 빼면 한 문). 응답에도 같은 필드가 온다. 없는 문서 · 129를 넘는 문 · 거꾸로 된 범위는 400 `붙인 말씀을 확인해 주세요.`
+
 ## 나눔 말씀 딱지 (2026-12-18)
 
 `POST /sharings`와 `PATCH /sharings/{id}` 본문에 `refs`를, 나눔 응답(`GET /sharings?communityId=` · `GET /sharings/{id}`)에 `refs`를 더한다.
