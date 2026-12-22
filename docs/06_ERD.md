@@ -38,59 +38,101 @@
 
 `update_posts`: `id SERIAL PK`, `title VARCHAR(100)`, `body TEXT`(최대 10,000자), `photo_url TEXT NULL`, `published_at TIMESTAMPTZ NULL`, `created_at TIMESTAMPTZ`. 게시 시각이 NULL이면 관리자 임시저장, 값이 있으면 공개다. 기존 `sharings`와 별도이며 최초 게시 시 `notifications(type='update_published')`와 기존 `push_deliveries`에 기록한다. 배포 전 `apps/migrations/2026-11-26_update_posts.sql` 적용 필요.
 
-> **아래 다이어그램과 표는 현재 운영 스키마**(`apps/init-db.sql`)를 설명한다. 2026-11-18 확정한 다음 모델은 [`12_PRAYER_FIRST_REDESIGN.md`](12_PRAYER_FIRST_REDESIGN.md)의 `sharing_posts`·`sharing_post_audiences`·`prayer_requests`·`patch_notes` 및 글 단위 댓글/반응을 따른다. 기존 `sharings`를 곧바로 바꾸거나 삭제하지 않는다.
+## 현재 스키마 (2026-12-22 기준)
 
-## 다음 버전 데이터 관계 (계획, 미구현)
+Manna의 전체 데이터 모델. 성경 3테이블(`books` · `chapters` · `verses`)과 도메인 20테이블, 로그인 세션 2테이블(`SPRING_SESSION` · `SPRING_SESSION_ATTRIBUTES`, Spring Session JDBC 정의 그대로라 아래 그림에서 뺀다)이다. 위 날짜별 메모는 각 추가 때의 기록이고, 아래 다이어그램과 표가 그 결과를 한데 모은 것이다.
 
-```mermaid
-erDiagram
-    users ||--o{ sharing_posts : "작성"
-    users ||--o{ prayer_requests : "작성"
-    users ||--o{ sharing_post_comments : "댓글"
-    users ||--o{ sharing_post_reactions : "반응"
-    sharing_posts ||--o{ sharing_post_audiences : "선택한 공동체"
-    communities ||--o{ sharing_post_audiences : "공개 대상"
-    sharing_posts ||--o{ sharing_post_comments : "글 단위 대화"
-    sharing_posts ||--o{ sharing_post_reactions : "글 단위 반응"
-    users ||--o{ patch_notes : "관리자 작성"
-```
+- **성경 3테이블은 비어 있을 수 있다.** 성경 본문은 프론트 JSON(`features/bible/data/`)이 들고 있고, 말씀 딱지(`sharing_refs`)는 `books` 대신 프론트의 권 코드(`gn` 등)를 쓴다. `sharings`의 옛 성경 참조 4컬럼(`book_id` ~ `verse_end`)은 쓰지 않는다.
+- **보류된 다음 모델:** 2026-11-18의 `sharing_posts` · `sharing_post_audiences` · `prayer_requests` · `patch_notes` 모델은 구현하지 않았다. 공동체별 나눔을 유지하기로 했고(2026-11-23) 개별 기도제목 관리는 보류했다(2026-12-02). 댓글 · 반응은 `sharing_comments` · `sharing_reactions`로 공동체별로, 관리자 소식은 `update_posts`로 따로 구현했다. 예전 설계는 [`12_PRAYER_FIRST_REDESIGN.md`](12_PRAYER_FIRST_REDESIGN.md)에 있다.
 
-- `sharing_posts`: 한 발행 글에 한 행. `body TEXT`, 최대 10,000자는 API에서 검증. 사진 참조, 작성/수정 시각, `all|selected` 공개 모드. `selected`의 고정 집합은 `sharing_post_audiences`; `all`은 조회 시점의 공동체 연결을 계산한다.
-- `prayer_requests`: 작성자별 활성 한 건만 허용. 새 행 생성 시 이전 활성 행을 끄고 이력은 남긴다. `prayer_logs`에는 계속 제목 FK를 두지 않는다.
-- 댓글은 글 FK, 반응은 `(post_id, user_id)` 고유. 공동체 ID로 대화를 나누지 않는다. 읽기·쓰기는 해당 글의 **현재 권한**을 검사한다.
-- `patch_notes`는 관리자 게시물이며 나눔 공개 범위를 상속하지 않는다. `sharings`와 `sharing_communities`는 마이그레이션 원본·옛 ID 대응에 남긴다. 실제 컬럼·제약은 구현 시 마이그레이션 파일에 고정한다.
-
-Manna의 전체 데이터 모델. 성경 3테이블과 사용자·공동체·나눔·기도·알림·푸시 11테이블이다.
-
-- **실제 스키마:** `apps/init-db.sql` — 이 문서와 컬럼·제약이 일치한다. 스키마가 진실이고 이 문서는 설명이다.
+- **실제 스키마:** `apps/init-db.sql` — 이 문서와 컬럼·제약이 일치한다. 스키마가 진실이고 이 문서는 설명이다. 운영 DB에는 `apps/migrations/`의 파일을 날짜순으로 적용한다.
 - **화면 근거:** `docs/design/screens/`
 - **검증:** 임시 Postgres에 부어 화면 시나리오 6종이 돌고 나쁜 데이터 13종이 제약에 막히는 것을 확인했다.
 
 ## 다이어그램
 
+**보는 곳:** 앱의 개발 문서 화면(`/dev/docs/06_ERD`)이 mermaid로 그린다. GitHub에서도 그려진다. 편집기에서 원문만 보이면 mermaid 미리보기 확장이 필요하다.
+
+**보는 순서:** 먼저 묶음 지도로 어떤 묶음이 있고 어떻게 이어지는지 본다. 그다음 궁금한 묶음의 그림에서 컬럼과 관계를 본다. 묶음은 사용자가 앱에서 하는 일 순서다 — 로그인하고(계정) 방에 들어가서(공동체) 나누고 기도하고(나눔과 대화 · 기도), 성경을 읽고(성경읽기 챌린지), 소식을 받는다(알림).
+
+**선 읽는 법:** `||`가 붙은 쪽이 '하나', 까마귀발(`o{`)이 붙은 쪽이 '0개 이상'이다. 예를 들어 `users ||--o{ sharings`는 '사용자 한 명이 나눔을 0개 이상 쓴다'다. 이름만 있는 회색 상자는 다른 묶음의 테이블이다. 선이 겹치지 않게 `users`로 가는 선 일부는 그리지 않고 컬럼 설명에 `users`라고 적었다.
+
+### 묶음 지도
+
+```mermaid
+---
+config:
+  flowchart:
+    curve: linear
+---
+flowchart LR
+    subgraph ACC["계정"]
+        direction TB
+        users
+        user_identities
+    end
+    subgraph COM["공동체"]
+        direction TB
+        communities
+        community_members
+    end
+    subgraph SHR["나눔과 대화"]
+        direction TB
+        sharings
+        sharing_communities
+        sharing_comments
+        sharing_reactions
+        sharing_refs
+    end
+    subgraph PRY["기도"]
+        direction TB
+        prayer_logs
+        prayer_partners
+    end
+    subgraph RDG["성경읽기 챌린지"]
+        direction TB
+        reading_plans
+        reading_plan_tracks
+        reading_plan_passages
+        reading_participants
+        reading_completions
+    end
+    subgraph NTF["알림"]
+        direction TB
+        notifications
+        push_subscriptions
+        push_deliveries
+    end
+    subgraph ADM["관리자 소식"]
+        update_posts
+    end
+
+    ACC -- "가입 · 방 만들기" --> COM
+    COM -- "방마다 올림" --> SHR
+    COM -- "기도마니또" --> PRY
+    ACC -- "기도함 · 기도받음" --> PRY
+    ACC -- "글 · 댓글 · 하트" --> SHR
+    ACC -- "참여 · 다 읽음" --> RDG
+    RDG -- "챌린지 날 딱지" --> SHR
+    ACC -- "받음 · 켠 기기" --> NTF
+    ADM -. "게시할 때 알림" .-> NTF
+```
+
+### 계정과 공동체
+
+로그인(`user_identities`)과 방 가입(`community_members`). 가입 신청은 `status='pending'`으로 들어와 리더가 승인하면 `active`가 된다.
+
 ```mermaid
 erDiagram
     users ||--o{ user_identities : "소셜 연결"
+    users ||--o{ communities : "만듦(created_by)"
     users ||--o{ community_members : "가입"
     communities ||--o{ community_members : "구성원"
-    users ||--o{ communities : "생성(created_by)"
-    users ||--o{ sharings : "작성"
-    sharings ||--o{ sharing_communities : "공유 대상"
-    communities ||--o{ sharing_communities : "받은 나눔"
-    books ||--o{ sharings : "성경 참조(scripture)"
-    users ||--o{ prayer_logs : "기도함(pray_by)"
-    users ||--o{ prayer_logs : "기도받음(prayed_for)"
-    communities ||--o{ prayer_partners : "주간 매칭"
-    users ||--o{ prayer_partners : "기도마니또"
-    users ||--o{ notifications : "받음"
-    users ||--o{ push_subscriptions : "알림 허용 기기"
-    notifications ||--o{ push_deliveries : "발송 작업"
-    push_subscriptions ||--o{ push_deliveries : "전송 대상"
-
     users {
         int id PK
         string name
         string profile_image_url
+        bool is_admin "DB에서 손으로 켬"
         timestamptz created_at
     }
     user_identities {
@@ -104,7 +146,9 @@ erDiagram
         int id PK
         string name
         int created_by FK
-        string invite_code "초대 링크. 재발급 가능, id와 별개"
+        string invite_code "초대 링크. 재발급 가능"
+        string color
+        string cover_image_url
     }
     community_members {
         int id PK
@@ -112,28 +156,89 @@ erDiagram
         int user_id FK
         string role "leader|member"
         string status "pending|active"
+        bool pinned "내 목록 위에 고정"
     }
+```
+
+### 나눔과 대화
+
+글은 `sharings`, 어느 방에 올렸는지는 `sharing_communities`다. 댓글 · 하트는 글이 아니라 '방에 올린 글'(`sharing_communities`)에 붙는다 — 같은 글이라도 방마다 대화가 따로다. 말씀 딱지(`sharing_refs`)는 `kind`에 따라 쓰는 칸이 다르다. 기도제목도 `sharings(type='prayer')`이고 방에 올리지 않는다.
+
+```mermaid
+erDiagram
+    users ||--o{ sharings : "작성(author_id)"
+    sharings ||--o{ sharing_communities : "올린 방"
+    communities ||--o{ sharing_communities : "받은 나눔"
+    sharing_communities ||--o{ sharing_comments : "방별 댓글"
+    sharing_communities ||--o{ sharing_reactions : "방별 하트"
+    sharing_comments ||--o{ sharing_comments : "답글(parent_id)"
+    sharings ||--o{ sharing_refs : "말씀 딱지"
+    reading_plans ||--o{ sharing_refs : "챌린지 날(plan_slug)"
     sharings {
         int id PK
         int author_id FK
         string type "daily|scripture|prayer"
         string visibility "public|anonymous"
         text body
-        string photo_urls "TEXT 배열 · 사진 주소 0~5개, 보이는 순서"
-        int book_id FK "scripture만"
-        int chapter_num
-        int verse_start
-        int verse_end "단절이면 NULL"
+        string photo_urls "사진 0~5개"
+        int book_id FK "옛 성경 참조, 안 씀"
+        int chapter_num "옛, 안 씀"
+        int verse_start "옛, 안 씀"
+        int verse_end "옛, 안 씀"
     }
     sharing_communities {
         int sharing_id PK,FK
         int community_id PK,FK
     }
+    sharing_comments {
+        int id PK
+        int sharing_id FK
+        int community_id FK
+        int author_id FK "users"
+        text body "1~1000자"
+        uuid request_id "중복 전송 방지"
+        int parent_id FK "답글이면 원 댓글"
+        int reply_to_user_id FK "@ 대상"
+        timestamptz updated_at
+        timestamptz deleted_at "자리만 남긴 원 댓글"
+    }
+    sharing_reactions {
+        int sharing_id PK,FK
+        int community_id PK,FK
+        int user_id PK,FK "users"
+        string reaction_key "heart"
+    }
+    sharing_refs {
+        int sharing_id PK,FK
+        smallint position PK "0~9, 보이는 순서"
+        string kind "bible|reading_day|catechism"
+        string book "bible"
+        smallint chapter "bible"
+        smallint verse_start "bible"
+        smallint verse_end "bible"
+        string plan_slug FK "reading_day"
+        date read_on "reading_day"
+        string doc "catechism"
+        smallint question_start "catechism"
+        smallint question_end "catechism"
+    }
+```
+
+### 기도
+
+'기도했어요'(`prayer_logs`)는 기도제목이 아니라 사람에게 하루 한 번이다. 기도마니또(`prayer_partners`)는 방마다 주마다 맺는다.
+
+```mermaid
+erDiagram
+    users ||--o{ prayer_logs : "기도함(pray_by)"
+    users ||--o{ prayer_logs : "기도받음(prayed_for)"
+    communities ||--o{ prayer_partners : "주간 매칭"
+    users ||--o{ prayer_partners : "맡음 · 맡겨짐"
     prayer_logs {
         int id PK
         int prayed_for_user_id FK "기도받는 사람"
         int pray_by FK "기도한 사람"
-        date prayed_on
+        date prayed_on "하루 한 번"
     }
     prayer_partners {
         int id PK
@@ -142,6 +247,68 @@ erDiagram
         int user_id FK
         int partner_id FK
     }
+```
+
+### 성경읽기 챌린지
+
+`reading_plans`와 칼럼 · 분량(`reading_plan_tracks` · `reading_plan_passages`)은 seed 파일로 넣는 고정 데이터다. 사람마다 쌓이는 것은 참여(`reading_participants`)와 하루 완료(`reading_completions`)다.
+
+```mermaid
+erDiagram
+    reading_plans ||--o{ reading_plan_tracks : "칼럼"
+    reading_plans ||--o{ reading_plan_passages : "날짜별 분량"
+    reading_plans ||--o{ reading_participants : "참여"
+    reading_plans ||--o{ reading_completions : "하루 완료"
+    reading_plans {
+        int id PK
+        string slug UK "주소에 쓰임"
+        string title
+        string guide_url
+        date starts_on
+        date ends_on
+    }
+    reading_plan_tracks {
+        int plan_id PK,FK
+        smallint track PK
+        string title
+        string range_label
+    }
+    reading_plan_passages {
+        int plan_id PK,FK
+        date read_on PK
+        smallint track PK
+        smallint position PK "권을 넘는 칸"
+        string book
+        smallint start_chapter
+        smallint start_verse "NULL이면 장 처음"
+        smallint end_chapter
+        smallint end_verse "NULL이면 장 끝"
+    }
+    reading_participants {
+        int plan_id PK,FK
+        int user_id PK,FK "users"
+        time remind_at "KST, NULL이면 알림 없음"
+        date last_reminded_on
+        timestamptz joined_at
+    }
+    reading_completions {
+        int plan_id PK,FK
+        int user_id PK,FK "users"
+        date read_on PK
+        timestamptz completed_at "그날 읽었는지 구분"
+    }
+```
+
+### 알림과 관리자 소식
+
+앱 안 알림이 `notifications`에 쌓이면, 알림을 켠 기기(`push_subscriptions`)마다 발송 작업(`push_deliveries`)이 하나씩 생긴다. `update_posts`는 외래 키가 없다 — 처음 게시할 때 `notifications(type='update_published')`를 만들 뿐이다.
+
+```mermaid
+erDiagram
+    users ||--o{ notifications : "받음"
+    users ||--o{ push_subscriptions : "알림 켠 기기"
+    notifications ||--o{ push_deliveries : "발송 작업"
+    push_subscriptions ||--o{ push_deliveries : "보낼 곳"
     notifications {
         int id PK
         int user_id FK
@@ -149,7 +316,7 @@ erDiagram
         text body
         string link_path
         date prayer_date "기도 소식의 집계 날짜"
-        timestamptz read_at "NULL이면 안읽음"
+        timestamptz read_at "NULL이면 안 읽음"
     }
     push_subscriptions {
         bigint id PK
@@ -157,6 +324,8 @@ erDiagram
         text endpoint UK
         text p256dh
         text auth
+        timestamptz created_at "처음 켠 때"
+        timestamptz updated_at "이 기기에서 앱을 마지막으로 연 때"
     }
     push_deliveries {
         bigint id PK
@@ -164,7 +333,16 @@ erDiagram
         bigint subscription_id FK
         int attempts
         timestamptz next_attempt_at
-        timestamptz sent_at
+        timestamptz claimed_until
+        timestamptz sent_at "NULL이면 아직"
+        string last_error
+    }
+    update_posts {
+        int id PK
+        string title
+        text body "최대 10000자"
+        string photo_url
+        timestamptz published_at "NULL이면 임시저장"
     }
 ```
 
@@ -181,8 +359,24 @@ erDiagram
 | `prayer_logs` | "기도했어요" | `UNIQUE(prayed_for, pray_by, prayed_on)`, 자기참조 금지 |
 | `prayer_partners` | 기도마니또 | `UNIQUE(community_id, week_start, user_id)`, 자기참조 금지 |
 | `notifications` | 앱 안 알림 | `read_at IS NULL` = 안읽음. 기도 소식은 `(user_id, prayer_date)` 고유 |
-| `push_subscriptions` | 사용자별 기기 구독 | `UNIQUE(endpoint)`, 사용자 삭제 시 함께 삭제 |
-| `push_deliveries` | 알림별·기기별 발송 작업 | `UNIQUE(notification_id, subscription_id)`, 알림·구독 삭제 시 함께 삭제 |
+| `push_subscriptions` | 알림을 켠 기기 하나가 한 행 | `UNIQUE(endpoint)`, 사용자 삭제 시 함께 삭제. 아래 '알림 구독 행의 수명' 참고 |
+| `push_deliveries` | 알림별·기기별 발송 작업 | `UNIQUE(notification_id, subscription_id)`, 알림·구독 삭제 시 함께 삭제. `sent_at IS NULL`이면 아직 못 보냈다(`last_error`) |
+| `sharing_comments` | 공동체별 댓글 · 답글 | `(sharing_id, community_id)` → `sharing_communities` 복합 FK, `UNIQUE(sharing_id, community_id, author_id, request_id)`, 답글은 2단계까지 |
+| `sharing_reactions` | 공동체별 하트 | PK `(sharing_id, community_id, user_id)`, `reaction_key='heart'`만 |
+| `sharing_refs` | 나눔의 말씀 딱지 | PK `(sharing_id, position)`, `position` 0~9(10개까지), `sharing_refs_shape`가 `kind`별로 칸을 가른다 |
+| `update_posts` | 관리자 업데이트 소식 | `published_at IS NULL` = 임시저장. 나눔과 별개 |
+| `reading_plans` | 성경읽기 챌린지 읽기표 | `UNIQUE(slug)`, `ends_on >= starts_on` |
+| `reading_plan_tracks` | 읽기표의 칼럼 이름 | PK `(plan_id, track)` |
+| `reading_plan_passages` | 날짜 · 칼럼별 읽을 분량 | PK `(plan_id, read_on, track, position)`. 행이 있는 날이 읽는 날. seed 파일(`npm run reading:build`)로만 채운다 |
+| `reading_participants` | 챌린지 참여 · 알림 시각 | PK `(plan_id, user_id)` |
+| `reading_completions` | '다 읽었어요' 한 번이 한 행 | PK `(plan_id, user_id, read_on)`. 참여를 그만둬도 지우지 않는다 |
+
+### 알림 구독 행의 수명
+
+- **생긴다:** 기기에서 알림을 켜면 그 기기의 `endpoint`(브라우저 회사 푸시 서버가 정해 준 주소)로 한 행이 생긴다. 한 사람이 폰과 PC에서 켜면 두 행이다.
+- **고쳐진다:** 알림이 허용된 기기에서 앱 문서를 새로 불러올 때마다 `PushSessionSync`가 구독을 다시 보내고, 서버는 같은 `endpoint` 행의 `user_id` · 키 · `updated_at`을 고친다. 그래서 `updated_at`은 사실상 그 기기에서 앱을 마지막으로 연 때이고, 같은 기기에서 다른 계정으로 로그인하면 행이 그 계정으로 옮겨 간다. 앱 안에서 화면만 옮겨 다닐 때는 바뀌지 않는다.
+- **지워진다:** 앱의 알림 설정에서 끄면 바로 지운다. 푸시 서버가 구독이 사라졌다고 응답해도(410 등) 지운다. 휴대폰 설정에서 알림을 끄거나 앱을 지운 경우는 다음 발송이 거절될 때까지 남는다. 껐다 다시 켜면 `endpoint`가 새로 나와 새 행이 된다.
+- **기기 이름은 저장하지 않는다.** User-Agent를 받지 않는다. `endpoint` 도메인으로 푸시 서비스만 구분된다(`web.push.apple.com` = 애플, `fcm.googleapis.com` = Chrome 계열 · 갤럭시 등, `mozilla.com` = Firefox).
 
 ## 설계 결정과 근거
 
@@ -237,7 +431,7 @@ append-only라 이력은 남고, "최신만"은 조회 시점의 규칙이다. �
 ## 의도적 제외
 
 - **성경 읽기 진도(last-read):** 테이블로 만들지 않는다. 이미 프론트에서 쿠키로 구현돼 있고(`apps/frontend/src/features/bible/last-read.ts`), 서버 계정에 묶을 이유가 아직 없다. 기기 간 동기화가 요구되면 그때 `user_reading_progress(user_id, book_id, chapter_num, updated_at)`를 얹는다.
-- **좋아요/댓글(당시 MVP 제외):** 이 14개 화면에는 나눔 좋아요·댓글 UI가 없었다. **2026-11-18 개편에는 글 단위 댓글·캐릭터 반응을 포함한다**(맨 위 다음 버전 모델). 기도 기록(`prayer_logs`)은 별개다.
+- **좋아요/댓글(당시 MVP 제외):** 이 14개 화면에는 나눔 좋아요·댓글 UI가 없었다. **2026-11-27에 공동체별 댓글 · 하트로 구현했다**(`sharing_comments` · `sharing_reactions`). 2026-11-18의 글 단위 댓글 · 캐릭터 반응 모델은 쓰지 않는다. 기도 기록(`prayer_logs`)은 별개다.
 - **오늘의 말씀(@dailymayim):** 메인의 "오늘의 말씀"은 외부 채널 인용으로 보인다. 자체 콘텐츠가 아니면 테이블이 아니라 설정/피드 연동 문제다. 출처가 확정되면 재검토.
 
 ## API 명세 대응
